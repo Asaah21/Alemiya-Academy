@@ -60,7 +60,7 @@ describe('publish_results', () => {
     const ns = await one(`insert into classes (name, level_order) values ('Basic 9', 20) returning id`)
     await db.exec(`insert into students (full_name, gender, class_id) values ('Yaw','male','${ns}')`)
     await expect(publish(id.admin, ns)).rejects.toThrow(/No subjects/)
-    const cr = await one(`insert into classes (name, level_order, scored) values ('Creche', 1, false) returning id`)
+    const cr = await one(`insert into classes (name, level_order, scored) values ('Nursery 1', 1, false) returning id`)
     await expect(publish(id.admin, cr)).rejects.toThrow(/no active students/)
     await db.exec(`insert into students (full_name, gender, class_id) values ('Esi','female','${cr}')`)
     await publish(id.admin, cr)

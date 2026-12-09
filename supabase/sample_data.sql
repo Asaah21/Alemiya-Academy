@@ -25,10 +25,10 @@ begin
 
   -- Classes: only if none exist
   if not exists (select 1 from public.classes) then
-    insert into public.classes (name, level_order, scored) values
-      ('Nursery 1',1,false),('Nursery 2',2,false),('KG 1',3,true),('KG 2',4,true),
-      ('Basic 1',5,true),('Basic 2',6,true),('Basic 3',7,true),('Basic 4',8,true),('Basic 5',9,true),('Basic 6',10,true),
-      ('JHS 1',11,true),('JHS 2',12,true),('JHS 3',13,true);
+    insert into public.classes (name, level_order, scored, section) values
+      ('Nursery 1',1,true,'preschool'),('Nursery 2',2,true,'preschool'),('KG 1',3,true,'preschool'),('KG 2',4,true,'preschool'),
+      ('Basic 1',5,true,'primary'),('Basic 2',6,true,'primary'),('Basic 3',7,true,'primary'),('Basic 4',8,true,'primary'),('Basic 5',9,true,'primary'),('Basic 6',10,true,'primary'),
+      ('JHS 1',11,true,'primary'),('JHS 2',12,true,'primary'),('JHS 3',13,true,'primary');
   end if;
 
   -- Subjects and which class takes them (only for scored classes that have none yet)

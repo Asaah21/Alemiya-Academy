@@ -2,12 +2,12 @@ import { Link } from 'react-router-dom'
 import { Archive, BadgeCheck, BookOpen, CalendarDays, ChevronRight, GraduationCap, KeyRound, Lock, Medal, School, Wallet, type LucideIcon } from 'lucide-react'
 
 const LINKS: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
-  { to: '/setup/years', label: 'Current term, years and terms', hint: 'Choose the current term and edit dates', icon: CalendarDays },
-  { to: '/setup/school', label: 'School info', hint: 'Name, location, circuit, score maximum', icon: School },
-  { to: '/setup/classes', label: 'Classes', hint: 'Nursery 1 to JHS 3', icon: GraduationCap },
-  { to: '/setup/subjects', label: 'Subjects', hint: 'Subjects taught in each class', icon: BookOpen },
-  { to: '/setup/grades', label: 'Grades', hint: 'Grade bands and remarks', icon: Medal },
-  { to: '/setup/fees', label: 'Fees', hint: 'What each class pays each term', icon: Wallet },
+  { to: '/setup/years', label: 'Academic year and terms', hint: 'Edit the year, term dates and current term', icon: CalendarDays },
+  { to: '/setup/school', label: 'School info', hint: 'Name, location, circuit, headteacher', icon: School },
+  { to: '/setup/classes', label: 'Classes', hint: 'Add, rename and delete classes, and set their subjects', icon: GraduationCap },
+  { to: '/setup/subjects', label: 'Subjects', hint: 'Add, rename and delete subjects', icon: BookOpen },
+  { to: '/setup/grades', label: 'Grades', hint: 'Grade bands 1 to 9 and remarks', icon: Medal },
+  { to: '/setup/fees', label: 'Fees', hint: 'What each class pays each term (GH₵ 345 and 355)', icon: Wallet },
   { to: '/setup/users', label: 'Users', hint: 'Staff logins and roles', icon: KeyRound },
   { to: '/setup/parents', label: 'Parent access slips', hint: 'Login codes for parents', icon: BadgeCheck },
   { to: '/setup/close', label: 'Close a term', hint: 'Lock records and save a snapshot', icon: Lock },

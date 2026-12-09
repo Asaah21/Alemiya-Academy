@@ -1,6 +1,6 @@
 # Alemiya Academy School Management System
 
-Version 1 of a simple school system for a small basic school (Creche to JHS 3): students, weekly student attendance, daily staff attendance, results and report cards, cash fees with receipts, parent portal, and term reports.
+Version 1 of a simple school system for a small basic school (Nursery 1 to JHS 3): students, weekly student attendance, daily staff attendance, results and report cards, cash fees with receipts, parent portal, and term reports.
 
 **The build plan is the source of truth:** https://claude.ai/artifact/CfQmuD4oXb1DU3QFN46rip
 Read sections 1 to 7 and 10 before changing anything. Pick a task from the Task Tracker (section 8), mark it In progress, and add a Handoff Log row (section 9) when you finish.
@@ -18,6 +18,19 @@ npm run dev                    # open the address it prints
 npm test                       # run the rule tests
 npm run build                  # type-check and build into dist/
 ```
+
+## Starting fresh: clear all data (run once, before the pilot)
+
+`supabase/reset_for_pilot.sql` wipes every record (students, scores, payments, staff list and so on) and sets the school up again: the 2026/2027 year with its three terms, the 13 classes with their subjects, the 1 to 9 grading scale, and school fees of GH₵ 345 (pre-school) and GH₵ 355 (primary) for every term. It keeps the Admin and Staff logins and the school details. It cannot be undone, so download the Excel export and full backup first (Set up > Backup and export). It does nothing until you change `NO` to `YES` near the top.
+
+After the main migrations, also run `supabase/migrations/20261209000100_simplify_setup.sql` if you set the database up earlier (`run_all.sql` already contains it for a new project).
+
+## How the school's rules work
+
+- **Scores are 70/30.** Teachers type each pupil's class mark and exam mark, both out of 100, as on the paper report card. The system keeps 30% of the class mark and 70% of the exam mark; the subject total is out of 100 and gets a grade on the 1 to 9 (WASSCE) scale.
+- **Fees.** Each class has fee lines per term (GH₵ 345 pre-school, GH₵ 355 primary). A pupil can pay in parts. A pupil marked *Half fees* owes half; a *Scholar* owes nothing (the Admin sets this on the student's page). Everything that shows balances uses the same rule.
+- **Report cards** follow the school's two paper cards: pre-school (Nursery and KG) and primary (Basic and JHS).
+- There is one academic year with three terms; the Admin edits their dates in Set up > Academic year and terms.
 
 ## Database setup (T02)
 
@@ -69,3 +82,9 @@ netlify/functions/    server code (invites, parent access codes, parent login)
 - Every task ends in a working app: `npm test` and `npm run build` must pass.
 - No secrets in code. Records are never deleted; they are voided with a reason.
 - Do not change a decision or business rule from the plan without owner approval.
+
+## Time-savers
+
+- **Start new year** (Set up > Academic year and terms): creates the next year with its three terms (dates moved one year on) and copies the fees. It does not change the current term or move students; make Term 1 current when the year begins, then run Year-end promotion.
+- **Autosave on Enter Scores:** marks are saved a moment after typing stops, and a copy is kept on the device so a refresh or lost signal loses nothing.
+- **Marks from Excel:** on Enter Scores, press "Download sheet", fill in the marks, save as CSV and upload it. The boxes are filled in for checking; students are matched by admission number or name.

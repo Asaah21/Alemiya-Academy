@@ -37,7 +37,7 @@ export default function Grades() {
 
   async function loadStarter() {
     const { error } = await supabase!.from('grade_scale').insert(STARTER_SCALE.map((r) => ({ ...r, remark: r.remark || null })))
-    setMsg(error ? { ok: false, text: 'Could not load the starter scale.' } : { ok: true, text: 'Starter scale loaded. Edit it to match your school.' })
+    setMsg(error ? { ok: false, text: 'Could not load the grading scale.' } : { ok: true, text: 'Grading scale loaded (WASSCE 1 to 9).' })
     refresh()
   }
 
@@ -49,7 +49,7 @@ export default function Grades() {
       {msg && <p className={`rounded-xl p-4 text-sm ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
       {rows.length === 0 && (
         <button onClick={loadStarter} className="rounded-lg bg-brand p-3 font-semibold text-white">
-          Load a starter scale (A to F), then edit it
+          Load the school's grading scale (1 to 9), then edit it if needed
         </button>
       )}
       {missing.length > 0 && (
@@ -72,7 +72,7 @@ export default function Grades() {
           <input inputMode="decimal" placeholder="Lowest score" value={f.min} onChange={(e) => setF({ ...f, min: e.target.value })} className={input} />
           <input inputMode="decimal" placeholder="Highest score" value={f.max} onChange={(e) => setF({ ...f, max: e.target.value })} className={input} />
         </div>
-        <input placeholder="Grade (A)" value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} className={input} />
+        <input placeholder="Grade (1)" value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} className={input} />
         <input placeholder="Remark (Excellent)" value={f.remark} onChange={(e) => setF({ ...f, remark: e.target.value })} className={input} />
         <div className="flex gap-2">
           <button className="flex-1 rounded-lg bg-brand p-3 font-semibold text-white">{editing ? 'Save changes' : 'Add grade'}</button>

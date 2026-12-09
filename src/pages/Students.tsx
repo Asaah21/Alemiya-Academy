@@ -4,7 +4,7 @@ import { useAuth } from '../features/auth/AuthProvider'
 import { classRoll, filterStudents, STATUS_LABELS } from '../lib/students'
 import { supabase } from '../lib/supabase'
 
-type Row = { id: string; admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string }
+type Row = { id: string; admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string; fee_status?: string }
 type Cls = { id: string; name: string }
 
 export default function Students() {
@@ -19,7 +19,7 @@ export default function Students() {
 
   useEffect(() => {
     Promise.all([
-      supabase!.from('students').select('id, admission_no, full_name, guardian_name, guardian_phone, class_id, status').order('full_name'),
+      supabase!.from('students').select('id, admission_no, full_name, guardian_name, guardian_phone, class_id, status, fee_status').order('full_name'),
       supabase!.from('classes').select('id, name').order('level_order'),
     ]).then(([s, c]) => {
       setRows((s.data as Row[]) ?? [])
@@ -65,7 +65,11 @@ export default function Students() {
                 <p className="font-medium">{s.full_name}</p>
                 <p className="text-sm text-slate-600">{s.admission_no} · {s.class_id ? className.get(s.class_id) : 'No class'}</p>
               </div>
-              {s.status !== 'active' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">{STATUS_LABELS[s.status]}</span>}
+              <span className="flex flex-col items-end gap-1">
+                {s.status !== 'active' && <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs">{STATUS_LABELS[s.status]}</span>}
+                {s.fee_status === 'half' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900">Half fees</span>}
+                {s.fee_status === 'scholar' && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900">Scholar</span>}
+              </span>
             </Link>
           </li>
         ))}
