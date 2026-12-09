@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { gaps, STANDARD_CLASSES, STARTER_SCALE, validateGrade } from './grades'
+import { STANDARD_CLASSES } from './curriculum'
+import { gaps, STARTER_SCALE, validateGrade } from './grades'
 
 const a = { id: '1', min_score: 80, max_score: 100, grade: 'A', remark: '' }
 const b = { id: '2', min_score: 70, max_score: 79, grade: 'B', remark: '' }

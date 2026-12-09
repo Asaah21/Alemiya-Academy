@@ -36,3 +36,40 @@ export function itemsToCopy(source: { name: string; amount: number }[], existing
   const have = new Set(existing.map((e) => e.name.trim().toLowerCase()))
   return source.filter((s) => !have.has(s.name.trim().toLowerCase()))
 }
+
+// ---------------------------------------------------------------------------
+// Fee concessions: some pupils are scholars (pay nothing) and some pay half. Partial payments are always allowed.
+// ---------------------------------------------------------------------------
+export type FeeStatus = 'full' | 'half' | 'scholar'
+export const FEE_STATUS_LABELS: Record<FeeStatus, string> = { full: 'Full fees', half: 'Half fees', scholar: 'Scholarship (no fees)' }
+
+export const feeFactor = (status: string | null | undefined): number => (status === 'scholar' ? 0 : status === 'half' ? 0.5 : 1)
+
+// What a pupil owes for a term: the class fees times the pupil's fee factor, to the pesewa. Same rule as the database.
+export function owedFor(classFeesTotal: number, status: string | null | undefined): number {
+  return Math.round(classFeesTotal * feeFactor(status) * 100) / 100
+}
+
+export type ClassRef = { id: string; section: 'preschool' | 'primary' }
+export type TermRef = { id: string; status: string }
+export type ExistingFee = { id: string; class_id: string; term_id: string; name: string; amount: number }
+
+// Setting the standard school fee for the whole school: one "School fees" line per class and term, at the amount
+// for the class's section. Lines already there are changed (not added twice) and closed terms are left alone.
+export function planStandardFees(
+  classes: ClassRef[], terms: TermRef[], existing: ExistingFee[], amounts: Record<'preschool' | 'primary', number>, name = 'School fees',
+): { inserts: { class_id: string; term_id: string; name: string; amount: number }[]; updates: { id: string; amount: number }[]; skippedClosed: number } {
+  const inserts: { class_id: string; term_id: string; name: string; amount: number }[] = []
+  const updates: { id: string; amount: number }[] = []
+  let skippedClosed = 0
+  for (const t of terms) {
+    if (t.status === 'closed') { skippedClosed++; continue }
+    for (const c of classes) {
+      const amount = amounts[c.section]
+      const have = existing.find((e) => e.class_id === c.id && e.term_id === t.id && e.name.trim().toLowerCase() === name.toLowerCase())
+      if (!have) inserts.push({ class_id: c.id, term_id: t.id, name, amount })
+      else if (Number(have.amount) !== amount) updates.push({ id: have.id, amount })
+    }
+  }
+  return { inserts, updates, skippedClosed }
+}

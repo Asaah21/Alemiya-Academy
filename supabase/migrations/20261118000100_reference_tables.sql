@@ -46,8 +46,8 @@ create unique index one_current_term on public.terms (is_current) where is_curre
 
 create table public.classes (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique,                      -- Creche, Nursery 1, ... JHS 3
-  level_order integer not null unique,            -- 1 = Creche ... 14 = JHS 3, used for promotion
+  name text not null unique,                      -- Nursery 1, ... JHS 3
+  level_order integer not null unique,            -- 1 = Nursery 1 ... 13 = JHS 3, used for promotion
   form_teacher_id uuid,                           -- foreign key added after staff exists
   scored boolean not null default true,           -- false = remarks-only report card (rule G8)
   created_by uuid references auth.users default auth.uid(),

@@ -1,4 +1,5 @@
-// Grading scale checks and the standard class list (used by the Setup screens).
+// Grading scale checks (used by the Setup screens).
+import { WASSCE_SCALE } from './curriculum'
 export type GradeRow = { id?: string; min_score: number; max_score: number; grade: string; remark: string }
 export type Check = { ok: true } | { ok: false; error: string }
 const fail = (error: string): Check => ({ ok: false, error })
@@ -31,29 +32,5 @@ export function gaps(rows: GradeRow[]): string[] {
   return out
 }
 
-// The 13 classes, in order. The first two (Nursery) are remarks-only on the report card (rule G8); the Admin can change this.
-export const STANDARD_CLASSES: { name: string; scored: boolean }[] = [
-  { name: 'Nursery 1', scored: false },
-  { name: 'Nursery 2', scored: false },
-  { name: 'KG 1', scored: true },
-  { name: 'KG 2', scored: true },
-  { name: 'Basic 1', scored: true },
-  { name: 'Basic 2', scored: true },
-  { name: 'Basic 3', scored: true },
-  { name: 'Basic 4', scored: true },
-  { name: 'Basic 5', scored: true },
-  { name: 'Basic 6', scored: true },
-  { name: 'JHS 1', scored: true },
-  { name: 'JHS 2', scored: true },
-  { name: 'JHS 3', scored: true },
-]
-
-// A starter scale the Admin can edit (open question Q1).
-export const STARTER_SCALE: GradeRow[] = [
-  { min_score: 80, max_score: 100, grade: 'A', remark: 'Excellent' },
-  { min_score: 70, max_score: 79, grade: 'B', remark: 'Very good' },
-  { min_score: 60, max_score: 69, grade: 'C', remark: 'Good' },
-  { min_score: 50, max_score: 59, grade: 'D', remark: 'Satisfactory' },
-  { min_score: 40, max_score: 49, grade: 'E', remark: 'Pass' },
-  { min_score: 0, max_score: 39, grade: 'F', remark: 'Needs improvement' },
-]
+// The school's grading scale (1 to 9, as printed on its report cards). The Admin can edit it in Set up, Grades.
+export const STARTER_SCALE: GradeRow[] = WASSCE_SCALE.map((r) => ({ ...r }))

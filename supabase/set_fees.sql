@@ -1,5 +1,6 @@
--- Sets the school fees for the CURRENT TERM: GHS 345 for Nursery 1, Nursery 2, KG 1 and KG 2, and GHS 355 for every
--- other class (there is no Creche; if one exists with no records, it is removed). Each class gets one fee line called "School fees".
+-- Sets the school fees for the CURRENT TERM: GHS 345 for the pre-school classes (Nursery and KG) and GHS 355 for every
+-- other class. Each class gets one fee line called "School fees".
+-- (You can also do this on the Fees screen: Set up > Fees > Standard school fees for the whole school.)
 -- Any other fee lines already entered for this term are replaced (the old ones stay in the history).
 -- Payments already recorded are not touched; balances simply follow the new fees.
 -- Run in the Supabase SQL Editor. You can change any class afterwards in Set up > Fees.
@@ -13,18 +14,10 @@ begin
     raise exception 'There is no current term. Set the current term first (Set up > Current term).';
   end if;
 
-  -- The school has no Creche. If a Creche class was created by mistake and nothing is recorded against it, remove it.
-  begin
-    delete from public.fee_items where class_id in (select id from public.classes where lower(btrim(name)) = 'creche');
-    delete from public.classes where lower(btrim(name)) = 'creche';
-  exception when foreign_key_violation then
-    raise notice 'Creche has students or records, so it was left in place. Remove or move them first.';
-  end;
-
   delete from public.fee_items where term_id = v_term;
   insert into public.fee_items (class_id, term_id, name, amount)
   select id, v_term, 'School fees',
-         case when lower(btrim(name)) in ('nursery 1', 'nursery 2', 'kg 1', 'kg 2') then 345 else 355 end
+         case when section = 'preschool' then 345 else 355 end
   from public.classes;
   get diagnostics v_n = row_count;
   raise notice 'School fees set for % classes.', v_n;

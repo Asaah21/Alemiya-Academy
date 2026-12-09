@@ -24,7 +24,7 @@ export default function ExamsHub() {
       supabase!.from('scores').select('id', { count: 'exact', head: true }).eq('term_id', term),
       supabase!.from('report_remarks').select('id', { count: 'exact', head: true }).eq('term_id', term),
       supabase!.from('results_publish').select('id', { count: 'exact', head: true }).eq('term_id', term),
-      supabase!.from('classes').select('id', { count: 'exact', head: true }).eq('scored', true),
+      supabase!.from('classes').select('id', { count: 'exact', head: true }),
     ]).then(([s, r, p, c]) => {
       if (s.error || r.error || p.error || c.error) return setError(true)
       setN({ scores: s.count ?? 0, remarks: r.count ?? 0, published: p.count ?? 0, classes: c.count ?? 0 })

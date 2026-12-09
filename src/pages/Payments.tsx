@@ -3,13 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthProvider'
 import Receipt, { type ReceiptData } from '../features/fees/Receipt'
 import { useSchool } from '../features/school/SchoolProvider'
-import { formatMoney, totalFees } from '../lib/fees'
+import { FEE_STATUS_LABELS, formatMoney, owedFor, totalFees, type FeeStatus } from '../lib/fees'
 import { balanceOf, receiptDate, validatePayment, wouldOverpay, type Payment } from '../lib/payments'
 import { filterStudents } from '../lib/students'
 import { supabase } from '../lib/supabase'
 import { friendlyError } from '../lib/errors'
 
-type Student = { id: string; admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string }
+type Student = { id: string; admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string; fee_status: FeeStatus }
 type Term = { id: string; name: string; academic_years: { name: string } | { name: string }[] | null }
 const yearName = (t: Term) => (Array.isArray(t.academic_years) ? t.academic_years[0]?.name : t.academic_years?.name) ?? ''
 const input = 'rounded-lg border border-slate-300 p-3 text-base'
@@ -40,7 +40,7 @@ export default function Payments() {
 
   useEffect(() => {
     Promise.all([
-      supabase!.from('students').select('id, admission_no, full_name, guardian_name, guardian_phone, class_id, status').eq('status', 'active').order('full_name'),
+      supabase!.from('students').select('id, admission_no, full_name, guardian_name, guardian_phone, class_id, status, fee_status').eq('status', 'active').order('full_name'),
       supabase!.from('classes').select('id, name').order('level_order'),
       supabase!.from('terms').select('id, name, academic_years(name)').order('start_date', { ascending: false }),
       supabase!.from('settings').select('location').maybeSingle(),
@@ -67,7 +67,7 @@ export default function Payments() {
       supabase!.from('payments').select('id, student_id, term_id, amount, paid_on, receipt_no, note, status, received_by, void_reason').eq('student_id', student.id).eq('term_id', termId).order('created_at', { ascending: false }),
     ])
     if (fees.error || pays.error) return setMsg({ ok: false, text: 'Could not load the fees. Please try again.' })
-    setOwed(totalFees((fees.data ?? []).map((f) => ({ amount: Number(f.amount) }))))
+    setOwed(owedFor(totalFees((fees.data ?? []).map((f) => ({ amount: Number(f.amount) }))), student.fee_status))
     setPayments(((pays.data ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) })))
   }, [student, termId])
   useEffect(() => { setReceipt(null); setPayments([]); setOwed(0); load() }, [load])
@@ -153,7 +153,8 @@ export default function Payments() {
         ) : (
           <>
             <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-              <p><span className="block font-semibold">{student.full_name}</span><span className="text-sm text-slate-600">{student.admission_no} · {student.class_id ? className.get(student.class_id) : 'No class'}</span></p>
+              <p><span className="block font-semibold">{student.full_name}</span><span className="text-sm text-slate-600">{student.admission_no} · {student.class_id ? className.get(student.class_id) : 'No class'}</span>
+                {student.fee_status !== 'full' && <span className="mt-1 inline-block rounded-full bg-sky-100 px-2 py-0.5 text-xs font-bold text-sky-900">{FEE_STATUS_LABELS[student.fee_status]}</span>}</p>
               <button onClick={() => { setStudent(null); setReceipt(null); setMsg(null) }} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">Change</button>
             </div>
             <select value={termId} onChange={(e) => setTermId(e.target.value)} className={input} aria-label="Term">
@@ -167,7 +168,8 @@ export default function Payments() {
             {msg && <p className={`rounded-xl p-4 text-sm ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
             <form onSubmit={record} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
               <h2 className="font-semibold">Record a payment</h2>
-              <input placeholder="Amount received in cedis" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={input} aria-label="Amount" />
+              <input placeholder="Amount received in cedis (part payment is fine)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={input} aria-label="Amount" />
+              {bal.balance > 0 && <button type="button" onClick={() => setAmount(String(bal.balance))} className="self-start rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">Fill in the full balance ({formatMoney(bal.balance)})</button>}
               <input type="date" max={today()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} className={input} aria-label="Date of payment" />
               <input placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} className={input} />
               <button disabled={busy} className="rounded-lg bg-brand p-3 font-semibold text-white disabled:opacity-60">{busy ? 'Saving…' : 'Record payment and make receipt'}</button>

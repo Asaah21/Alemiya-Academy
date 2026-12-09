@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSchool } from '../features/school/SchoolProvider'
-import { formatMoney, itemsToCopy, totalFees, validateFeeItem, type FeeItem } from '../lib/fees'
+import { STANDARD_FEES, type Section } from '../lib/curriculum'
+import { formatMoney, itemsToCopy, parseAmount, planStandardFees, totalFees, validateFeeItem, type FeeItem } from '../lib/fees'
 import { supabase } from '../lib/supabase'
 
-type Term = { id: string; name: string; academic_years: { name: string } | { name: string }[] | null }
+type Term = { id: string; name: string; status: string; academic_year_id: string; academic_years: { name: string } | { name: string }[] | null }
 const yearName = (t: Term) => (Array.isArray(t.academic_years) ? t.academic_years[0]?.name : t.academic_years?.name) ?? ''
 const input = 'rounded-lg border border-slate-300 p-3 text-base'
 
 export default function FeeItems() {
   const { currentTerm } = useSchool()
-  const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
+  const [classes, setClasses] = useState<{ id: string; name: string; section: Section }[]>([])
   const [terms, setTerms] = useState<Term[]>([])
   const [termId, setTermId] = useState('')
   const [classId, setClassId] = useState('')
@@ -17,12 +18,13 @@ export default function FeeItems() {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
   const [copyFrom, setCopyFrom] = useState('')
+  const [std, setStd] = useState({ preschool: String(STANDARD_FEES.preschool), primary: String(STANDARD_FEES.primary), scope: 'term' as 'term' | 'year' })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => {
     Promise.all([
-      supabase!.from('classes').select('id, name').order('level_order'),
-      supabase!.from('terms').select('id, name, academic_years(name)').order('start_date', { ascending: false }),
+      supabase!.from('classes').select('id, name, section').order('level_order'),
+      supabase!.from('terms').select('id, name, status, academic_year_id, academic_years(name)').order('start_date', { ascending: false }),
     ]).then(([c, t]) => { setClasses(c.data ?? []); setTerms((t.data as unknown as Term[]) ?? []) })
   }, [])
   useEffect(() => { if (!termId && currentTerm) setTermId(currentTerm.id) }, [currentTerm, termId])
@@ -62,6 +64,33 @@ export default function FeeItems() {
     refresh()
   }
 
+  // One step for the whole school: every class gets a "School fees" line at the amount for its section.
+  async function applyStandard() {
+    const pre = parseAmount(std.preschool)
+    const pri = parseAmount(std.primary)
+    if (pre === null || pri === null || pre <= 0 || pri <= 0) return setMsg({ ok: false, text: 'Enter both amounts in cedis, for example 345 and 355.' })
+    const picked = terms.find((t) => t.id === termId)
+    if (!picked) return setMsg({ ok: false, text: 'Choose the term first.' })
+    const chosen = std.scope === 'year' ? terms.filter((t) => t.academic_year_id === picked.academic_year_id) : [picked]
+    const have = await supabase!.from('fee_items').select('id, class_id, term_id, name, amount').in('term_id', chosen.map((t) => t.id))
+    if (have.error) return setMsg({ ok: false, text: 'Could not read the fees. Please try again.' })
+    const plan = planStandardFees(classes, chosen, ((have.data ?? []) as FeeItem[]).map((i) => ({ ...i, amount: Number(i.amount) })), { preschool: pre, primary: pri })
+    const n = plan.inserts.length + plan.updates.length
+    if (n === 0) return setMsg({ ok: true, text: 'Nothing to change. The school fees are already set to these amounts.' })
+    const where = std.scope === 'year' ? `all open terms of ${yearName(picked)}` : `${picked.name}, ${yearName(picked)}`
+    if (!window.confirm(`Set School fees to ${formatMoney(pre)} for pre-school classes and ${formatMoney(pri)} for the other classes in ${where}? Other fee lines are not touched. Balances will change.`)) return
+    if (plan.inserts.length) {
+      const ins = await supabase!.from('fee_items').insert(plan.inserts)
+      if (ins.error) return setMsg({ ok: false, text: 'Could not save the fees. Please try again.' })
+    }
+    for (const u of plan.updates) {
+      const { error } = await supabase!.from('fee_items').update({ amount: u.amount }).eq('id', u.id)
+      if (error) return setMsg({ ok: false, text: 'Some fees could not be saved. Please try again.' })
+    }
+    setMsg({ ok: true, text: `School fees set for ${n} class${n === 1 ? '' : 'es'} and term${n === 1 ? '' : 's'}.${plan.skippedClosed ? ` ${plan.skippedClosed} closed term${plan.skippedClosed === 1 ? ' was' : 's were'} left alone.` : ''}` })
+    refresh()
+  }
+
   async function copy() {
     if (!copyFrom) return setMsg({ ok: false, text: 'Choose the term to copy from.' })
     const { data, error } = await supabase!.from('fee_items').select('name, amount').eq('class_id', classId).eq('term_id', copyFrom)
@@ -86,6 +115,22 @@ export default function FeeItems() {
         {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
       </select>
       {msg && <p className={`rounded-xl p-4 text-sm ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
+
+      {termId && (
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <h2 className="font-semibold">Standard school fees for the whole school</h2>
+          <p className="text-sm text-slate-600">Sets one "School fees" line for every class at once. Pupils who are scholars or pay half are handled on the student's page, so these are the full amounts.</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex flex-col gap-1 text-sm font-medium">Pre-school (Nursery, KG)<input inputMode="decimal" value={std.preschool} onChange={(e) => setStd({ ...std, preschool: e.target.value })} className={input} /></label>
+            <label className="flex flex-col gap-1 text-sm font-medium">Primary (Basic, JHS)<input inputMode="decimal" value={std.primary} onChange={(e) => setStd({ ...std, primary: e.target.value })} className={input} /></label>
+          </div>
+          <select value={std.scope} onChange={(e) => setStd({ ...std, scope: e.target.value as 'term' | 'year' })} className={input} aria-label="Which terms">
+            <option value="term">Only the term chosen above</option>
+            <option value="year">All open terms of that academic year</option>
+          </select>
+          <button onClick={applyStandard} className="rounded-lg bg-brand p-3 font-semibold text-white">Set the school fees</button>
+        </div>
+      )}
 
       {classId && termId && (
         <>

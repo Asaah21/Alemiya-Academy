@@ -1,81 +1,148 @@
+import { preschoolBlanks } from '../../lib/curriculum'
 import type { CardData } from '../../lib/report-card'
-import { ordinal } from '../../lib/report-card'
 import { formatDate } from '../../lib/terms'
 import './report-card.css'
 
-const dash = (v: number | null) => (v === null ? '' : String(v))
+const fmt = (v: number | null) => (v === null ? '' : String(v))
 
-// One report card = one A4 page (rules C1, C2). Remarks-only classes (rule G8) get no score table.
+function Field({ label, value, grow = 1 }: { label: string; value?: string | number | null; grow?: number }) {
+  return (
+    <div className="rc-field" style={{ flexGrow: grow }}>
+      <b>{label}</b>
+      <span>{value ?? ''}</span>
+    </div>
+  )
+}
+
+// One report card = one A4 page (rules C1, C2). It follows the school's paper cards: one layout for pre-school
+// (Nursery and KG) and one for primary.
 export default function ReportCard({ card }: { card: CardData }) {
   const s = card.school
-  const place = [s.location, s.district, s.region].filter(Boolean).join(', ')
+  const pre = card.section === 'preschool'
+  const blanks = preschoolBlanks(card.className)
+  const date = (d: string | null) => (d ? formatDate(d) : '')
+  const bands = [...card.scale].sort((a, b) => b.min_score - a.min_score)
   return (
-    <section className="rc-page" data-report-card={card.studentId}>
+    <section className={`rc-page ${pre ? 'rc-pre' : 'rc-pri'}`} data-report-card={card.studentId}>
       <header className="rc-head">
-        {s.logoUrl && <img className="rc-logo" src={s.logoUrl} alt="" crossOrigin="anonymous" />}
+        {s.logoUrl ? <img className="rc-logo" src={s.logoUrl} alt="" crossOrigin="anonymous" /> : <div className="rc-logo" aria-hidden />}
         <div className="rc-school">
           <h1>{s.name || 'School name'}</h1>
-          {place && <p>{place}</p>}
-          {s.circuit && <p>Circuit: {s.circuit}</p>}
+          {s.location && <h2>{s.location}</h2>}
+          <h3>Pupil terminal report card for {pre ? 'pre-school' : 'primary'}</h3>
         </div>
-        {s.logoUrl && <div className="rc-logo" aria-hidden />}
+        <div className="rc-logo" aria-hidden />
       </header>
 
-      <p className="rc-title">Terminal report: {card.termName}, {card.yearName}</p>
-
-      <div className="rc-info">
-        <div><span>Name</span><span>{card.studentName}</span></div>
-        <div><span>Admission no.</span><span>{card.admissionNo}</span></div>
-        <div><span>Class</span><span>{card.className}</span></div>
-        <div><span>Class size</span><span>{card.classSize}</span></div>
+      <div className="rc-fields">
+        {pre ? (
+          <>
+            <div className="rc-row"><Field label="Name of pupil" value={card.studentName} grow={3} /><Field label="Academic year" value={card.yearName} /></div>
+            <div className="rc-row">
+              <Field label="Term" value={card.termName.replace(/^Term\s*/i, '')} />
+              <Field label="KG" value={blanks.kg || (blanks.other && !blanks.nursery ? blanks.other : '')} />
+              <Field label="Nursery" value={blanks.nursery} />
+              <Field label="Vacation date" value={date(card.vacationDate)} grow={2} />
+            </div>
+            <div className="rc-row">
+              <Field label="Reopening date" value={date(card.reopeningDate)} grow={2} />
+              <Field label="Number in class" value={card.classSize} />
+              <Field label="Position in class" value={card.position ?? ''} />
+            </div>
+            <div className="rc-row"><Field label="Circuit" value={s.circuit} /></div>
+            <div className="rc-row"><Field label="District" value={s.district} grow={2} /><Field label="Region" value={s.region} /></div>
+          </>
+        ) : (
+          <>
+            <div className="rc-row"><Field label="Name of pupil" value={card.studentName} grow={3} /><Field label="Basic" value={card.className.replace(/^Basic\s*/i, '')} /><Field label="Academic year" value={card.yearName} grow={2} /></div>
+            <div className="rc-row"><Field label="Term" value={card.termName.replace(/^Term\s*/i, '')} /><Field label="Vacation date" value={date(card.vacationDate)} grow={2} /><Field label="Reopening date" value={date(card.reopeningDate)} grow={2} /></div>
+            <div className="rc-row"><Field label="Circuit" value={s.circuit} grow={2} /><Field label="Number in class" value={card.classSize} /><Field label="Position in class" value={card.position ?? ''} /></div>
+            <div className="rc-row"><Field label="District" value={s.district} grow={2} /><Field label="Region" value={s.region} /></div>
+          </>
+        )}
       </div>
 
-      {card.scored && (
-        <table className="rc-table">
-          <thead>
-            <tr>
-              <th>Subject</th>
-              <th>Score<br />/{s.examMax}</th>
-              {card.showGrades && <th>Grade</th>}
-              {card.showGrades && <th>Remark</th>}
+      <table className="rc-table">
+        <colgroup>
+          <col className="c-subject" /><col /><col /><col /><col /><col /><col /><col /><col className="c-remarks" /><col className="c-initials" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Class mark</th>
+            <th>30% of class mark</th>
+            <th>Exam mark</th>
+            <th>70% of exam mark</th>
+            <th>Total score</th>
+            <th>Position in class</th>
+            <th>Grade</th>
+            <th>Remarks</th>
+            <th>Initials</th>
+          </tr>
+        </thead>
+        <tbody>
+          {card.subjects.map((sub) => (
+            <tr key={sub.name}>
+              <td className="rc-subject">{sub.name}</td>
+              {sub.absent ? <td colSpan={4} className="rc-absent">Absent</td> : (
+                <>
+                  <td>{fmt(sub.classMark)}</td>
+                  <td>{fmt(sub.classPart)}</td>
+                  <td>{fmt(sub.examMark)}</td>
+                  <td>{fmt(sub.examPart)}</td>
+                </>
+              )}
+              <td><strong>{fmt(sub.total)}</strong></td>
+              <td>{fmt(sub.position)}</td>
+              <td><strong>{card.showGrades ? sub.grade : ''}</strong></td>
+              <td className="rc-remark">{card.showGrades ? sub.remark : ''}</td>
+              <td />
             </tr>
-          </thead>
-          <tbody>
-            {card.subjects.map((sub) => (
-              <tr key={sub.name}>
-                <td>{sub.name}</td>
-                {sub.absent ? <td className="rc-absent">Absent</td> : <td><strong>{dash(sub.total)}</strong></td>}
-                {card.showGrades && <td><strong>{sub.grade}</strong></td>}
-                {card.showGrades && <td className="rc-remark">{sub.remark}</td>}
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <td>Overall total</td>
-              <td>{dash(card.overall)}</td>
-              {card.showGrades && <td colSpan={2} />}
-            </tr>
-          </tfoot>
-        </table>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <td className="rc-subject">Overall total</td>
+            <td colSpan={4} />
+            <td>{fmt(card.overall)}</td>
+            <td colSpan={4} />
+          </tr>
+        </tfoot>
+      </table>
+
+      <div className="rc-fields rc-after">
+        <div className="rc-row">
+          <Field label="Attendance" value={card.attendance?.present ?? ''} />
+          <Field label="out of" value={card.attendance?.schoolDays ?? ''} />
+        </div>
+        <div className="rc-row"><Field label="Conduct" value={card.conduct} /></div>
+        <div className="rc-row"><Field label="Interest" value={card.interest} /></div>
+        <div className="rc-row"><Field label="Attitude" value={card.attitude} /></div>
+        {pre && <div className="rc-row"><Field label="Areas that need strengthening" value={card.areasToStrengthen} /></div>}
+        <div className="rc-row rc-tall"><Field label="Class teacher's remarks" value={card.teacherRemark} /></div>
+        {pre ? (
+          <div className="rc-row">
+            <Field label="Headteacher's name" value={s.headteacherName} grow={3} />
+            <Field label="Signature" value="" grow={2} />
+            <Field label="Date" value="" />
+          </div>
+        ) : (
+          <div className="rc-row"><Field label="Headteacher's signature" value="" grow={3} /><Field label="Date" value="" /></div>
+        )}
+      </div>
+
+      {bands.length > 0 && (
+        <div className="rc-grading">
+          <p>WASSCE grading system</p>
+          <table>
+            <tbody>
+              <tr><th>Mark</th>{bands.map((b) => <td key={b.min_score}>{b.min_score}-{b.max_score}</td>)}</tr>
+              <tr><th>Grade</th>{bands.map((b) => <td key={b.min_score}>{b.grade}</td>)}</tr>
+              <tr><th>Interpretation</th>{bands.map((b) => <td key={b.min_score}>{b.remark.toUpperCase()}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
       )}
-
-      <div className="rc-summary">
-        {card.scored && <div><small>Average</small><strong>{card.average ?? ''}</strong></div>}
-        {card.scored && <div><small>Position</small><strong>{card.position ? `${ordinal(card.position)} of ${card.classSize}` : ''}</strong></div>}
-        <div><small>Attendance</small><strong>{card.attendance ? `${card.attendance.present} of ${card.attendance.schoolDays} days` : 'Not recorded'}</strong></div>
-        <div><small>Next term opens</small><strong>{s.nextTermOpening ? formatDate(s.nextTermOpening) : ''}</strong></div>
-      </div>
-
-      <div className="rc-remarks">
-        <div className="rc-remark-box"><small>Class teacher's remark</small><p>{card.teacherRemark}</p></div>
-        <div className="rc-remark-box"><small>Headmaster's remark</small><p>{card.headRemark}</p></div>
-      </div>
-
-      <footer className="rc-foot">
-        <div className="rc-sign">Class teacher's signature</div>
-        <div className="rc-sign">Headmaster's signature</div>
-      </footer>
     </section>
   )
 }

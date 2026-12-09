@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { CheckCircle2, ListChecks, Receipt, UserPlus } from 'lucide-react'
 import { useAuth } from '../features/auth/AuthProvider'
 import Movements from '../features/students/Movements'
+import { FEE_STATUS_LABELS, type FeeStatus } from '../lib/fees'
 import { STATUS_LABELS, validateStudent, type StudentInput } from '../lib/students'
 import { friendlyError } from '../lib/errors'
 import { supabase } from '../lib/supabase'
@@ -20,6 +21,7 @@ export default function StudentForm() {
   const readOnly = !isNew && !isAdmin
 
   const [form, setForm] = useState<StudentInput>(blank)
+  const [feeStatus, setFeeStatus] = useState<FeeStatus>('full')
   const [meta, setMeta] = useState<{ admission_no: string; status: string } | null>(null)
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
@@ -36,6 +38,7 @@ export default function StudentForm() {
           full_name: data.full_name, gender: data.gender, date_of_birth: data.date_of_birth ?? '', class_id: data.class_id ?? '',
           guardian_name: data.guardian_name ?? '', guardian_phone: data.guardian_phone ?? '', admitted_on: data.admitted_on ?? '',
         })
+        setFeeStatus((data.fee_status as FeeStatus) ?? 'full')
         setMeta({ admission_no: data.admission_no, status: data.status })
       })
     }
@@ -54,6 +57,8 @@ export default function StudentForm() {
       full_name: name.value, gender: form.gender, class_id: form.class_id,
       date_of_birth: form.date_of_birth || null, guardian_name: form.guardian_name.trim() ? checkName(form.guardian_name, 'guardian’s name').ok ? form.guardian_name.trim().replace(/\s+/g, ' ') : null : null,
       guardian_phone: phone.value, admitted_on: form.admitted_on || null,
+      // Only the Admin sets fee concessions (the database enforces this too)
+      ...(isAdmin ? { fee_status: feeStatus } : {}),
     }
     setBusy(true); setMsg(null)
     if (isNew) {
@@ -122,6 +127,14 @@ export default function StudentForm() {
         <label className={label}>Guardian name<input disabled={readOnly} value={form.guardian_name} onChange={set('guardian_name')} className={input} /></label>
         <label className={label}>Guardian phone (10 digits)<input inputMode="tel" placeholder="0241234567" disabled={readOnly} value={form.guardian_phone} onChange={set('guardian_phone')} className={input} /></label>
         <label className={label}>Date admitted<input type="date" disabled={readOnly} value={form.admitted_on} onChange={set('admitted_on')} className={input} /></label>
+        {(isAdmin || !isNew) && (
+          <label className={label}>Fees
+            <select disabled={!isAdmin} value={feeStatus} onChange={(e) => setFeeStatus(e.target.value as FeeStatus)} className={input}>
+              {(Object.keys(FEE_STATUS_LABELS) as FeeStatus[]).map((k) => <option key={k} value={k}>{FEE_STATUS_LABELS[k]}</option>)}
+            </select>
+            <span className="text-xs font-normal text-slate-500">Scholars owe nothing. Half-fee pupils owe half of the class fee. Any pupil can still pay in parts.</span>
+          </label>
+        )}
         {msg && <p className={`rounded-lg p-3 text-sm ${msg.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
         {!readOnly && <button disabled={busy} className="rounded-lg bg-brand p-3.5 font-bold text-white shadow-sm hover:bg-ink disabled:opacity-60">{busy ? 'Saving…' : isNew ? 'Save student' : 'Save changes'}</button>}
       </form>

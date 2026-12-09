@@ -1,34 +1,44 @@
 import { describe, expect, it } from 'vitest'
 import { STARTER_SCALE } from './grades'
-import { checkScore, gradeFor, isComplete, parseScore, subjectTotal } from './results'
+import { checkScore, gradeFor, isComplete, markOf, parseScore, partOf, subjectTotal } from './results'
 
 describe('parseScore', () => {
-  it('reads numbers, blanks and commas', () => {
-    expect(parseScore('24')).toEqual({ value: 24 })
-    expect(parseScore(' 24,5 ')).toEqual({ value: 24.5 })
+  it('reads marks, blanks and commas', () => {
+    expect(parseScore('64')).toEqual({ value: 64 })
+    expect(parseScore(' 64,5 ')).toEqual({ value: 64.5 })
     expect(parseScore('')).toEqual({ value: null })
   })
-  it('rejects letters, negatives and too many decimals', () => {
+  it('rejects letters, negatives and more than 1 decimal', () => {
     expect('error' in parseScore('abc')).toBe(true)
     expect('error' in parseScore('-3')).toBe(true)
-    expect('error' in parseScore('1.234')).toBe(true)
+    expect('error' in parseScore('1.25')).toBe(true)
   })
 })
 
-describe('checkScore (rule G6)', () => {
+describe('70/30: marks out of 100, 30% class and 70% exam (rules G2, G6)', () => {
   const e = (classText: string, examText: string, absent = false) => ({ classText, examText, absent })
-  it('accepts scores up to the maximums', () => {
-    expect(checkScore(e('30', '70'), 30, 70).error).toBeNull()
+  it('takes 30% of the class mark and 70% of the exam mark', () => {
+    expect(checkScore(e('80', '90'))).toEqual({ classMark: 80, examMark: 90, classScore: 24, examScore: 63, error: null })
+    expect(checkScore(e('64.5', '71.5'))).toMatchObject({ classScore: 19.35, examScore: 50.05, error: null })
   })
-  it('blocks scores above the maximums', () => {
-    expect(checkScore(e('31', '10'), 30, 70).error).toMatch(/Class score cannot be more than 30/)
-    expect(checkScore(e('10', '70.5'), 30, 70).error).toMatch(/Exam score cannot be more than 70/)
+  it('gives a full mark of 100 and 100 a total of 100', () => {
+    const c = checkScore(e('100', '100'))
+    expect(subjectTotal(c.classScore, c.examScore, false)).toBe(100)
+  })
+  it('blocks marks above 100', () => {
+    expect(checkScore(e('101', '10')).error).toMatch(/Class mark cannot be more than 100/)
+    expect(checkScore(e('10', '100.5')).error).toMatch(/Exam mark cannot be more than 100/)
+  })
+  it('keeps a half-entered row (the other mark stays blank)', () => {
+    expect(checkScore(e('50', ''))).toMatchObject({ classScore: 15, examScore: null, error: null })
   })
   it('ignores whatever was typed for an absent student', () => {
-    expect(checkScore(e('99', 'xx', true), 30, 70)).toEqual({ classScore: null, examScore: null, error: null })
+    expect(checkScore(e('99', 'xx', true))).toEqual({ classMark: null, examMark: null, classScore: null, examScore: null, error: null })
   })
-  it('follows the maximums from settings', () => {
-    expect(checkScore(e('35', '55'), 40, 60).error).toBeNull()
+  it('turns saved parts back into the marks that were typed', () => {
+    expect(markOf(partOf(64.5, 30), 30)).toBe(64.5)
+    expect(markOf(partOf(71.5, 70), 70)).toBe(71.5)
+    expect(markOf(partOf(77, 30), 30)).toBe(77)
   })
 })
 
@@ -49,13 +59,13 @@ describe('isComplete', () => {
 
 describe('gradeFor (rule G3)', () => {
   it('finds the band', () => {
-    expect(gradeFor(80, STARTER_SCALE)?.grade).toBe('A')
-    expect(gradeFor(79, STARTER_SCALE)?.grade).toBe('B')
-    expect(gradeFor(0, STARTER_SCALE)?.grade).toBe('F')
-    expect(gradeFor(100, STARTER_SCALE)?.grade).toBe('A')
+    expect(gradeFor(80, STARTER_SCALE)?.grade).toBe('2')
+    expect(gradeFor(79, STARTER_SCALE)?.grade).toBe('3')
+    expect(gradeFor(0, STARTER_SCALE)?.grade).toBe('9')
+    expect(gradeFor(100, STARTER_SCALE)?.grade).toBe('1')
   })
   it('puts a decimal total such as 79.5 in the band below, not in a gap', () => {
-    expect(gradeFor(79.5, STARTER_SCALE)?.grade).toBe('B')
+    expect(gradeFor(79.5, STARTER_SCALE)?.grade).toBe('3')
   })
   it('gives nothing when there is no total or no scale', () => {
     expect(gradeFor(null, STARTER_SCALE)).toBeNull()
@@ -129,15 +139,29 @@ describe('computeClassResults (rules G4, G5, G7)', () => {
   })
 })
 
-describe('class score out of 30 and exam score out of 70', () => {
-  it('checks each score against its own maximum', () => {
-    expect(checkScore({ classText: '25', examText: '60', absent: false }, 30, 70)).toEqual({ classScore: 25, examScore: 60, error: null })
-    expect(checkScore({ classText: '31', examText: '60', absent: false }, 30, 70).error).toMatch(/more than 30/)
-    expect(checkScore({ classText: '25', examText: '71', absent: false }, 30, 70).error).toMatch(/more than 70/)
-  })
+describe('subject total and completeness', () => {
   it('works out the total out of 100 and is finished only when both are in', () => {
     expect(subjectTotal(25, 60, false)).toBe(85)
     expect(isComplete(25, null, false)).toBe(false)
     expect(isComplete(25, 60, false)).toBe(true)
+  })
+})
+
+describe('position in each subject', () => {
+  const sts = [{ id: 'a', full_name: 'Ama', admission_no: '1' }, { id: 'b', full_name: 'Kofi', admission_no: '2' }, { id: 'c', full_name: 'Esi', admission_no: '3' }]
+  const subs = [{ id: 'm', name: 'Maths' }, { id: 'e', name: 'English' }]
+  const sc = (student_id: string, subject_id: string, c: number, x: number) => ({ student_id, subject_id, class_score: c, exam_score: x, is_absent: false })
+  it('ranks each subject separately, ties share a place', () => {
+    const r = computeClassResults(sts, subs, [
+      sc('a', 'm', 20, 60), sc('a', 'e', 10, 30),
+      sc('b', 'm', 25, 65), sc('b', 'e', 10, 30),
+      sc('c', 'm', 5, 20), sc('c', 'e', 28, 60),
+    ])
+    expect(r.rows.map((x) => x.subjectPositions.m)).toEqual([2, 1, 3])
+    expect(r.rows.map((x) => x.subjectPositions.e)).toEqual([2, 2, 1])
+  })
+  it('gives no subject positions while the class is incomplete', () => {
+    const r = computeClassResults(sts, subs, [sc('a', 'm', 20, 60)])
+    expect(r.rows[0].subjectPositions).toEqual({})
   })
 })

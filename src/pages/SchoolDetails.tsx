@@ -7,9 +7,9 @@ import { supabase } from '../lib/supabase'
 
 type Form = {
   school_name: string; location: string; district: string; region: string; circuit: string
-  next_term_opening_date: string; class_score_max: string; exam_score_max: string
+  next_term_opening_date: string; headteacher_name: string
 }
-const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', class_score_max: '30', exam_score_max: '70' }
+const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', headteacher_name: '' }
 
 export default function SchoolDetails() {
   const { reload, logoUrl } = useSchool()
@@ -26,7 +26,7 @@ export default function SchoolDetails() {
           school_name: data.school_name ?? '', location: data.location ?? '', district: data.district ?? '',
           region: data.region ?? '', circuit: data.circuit ?? '',
           next_term_opening_date: data.next_term_opening_date ?? '',
-          class_score_max: String(data.class_score_max), exam_score_max: String(data.exam_score_max),
+          headteacher_name: data.headteacher_name ?? '',
         })
       }
     })
@@ -36,9 +36,7 @@ export default function SchoolDetails() {
 
   async function save(e: FormEvent) {
     e.preventDefault()
-    const cls = Number(form.class_score_max), exam = Number(form.exam_score_max)
     if (!form.school_name.trim()) return setMsg({ ok: false, text: 'Enter the school name.' })
-    if (!(cls > 0) || !(exam > 0) || Math.abs(cls + exam - 100) > 0.001) return setMsg({ ok: false, text: 'The class score and the exam score must add up to 100. Normally 30 and 70.' })
     const { error } = await supabase!.from('settings').upsert(
       {
         singleton: true,
@@ -46,7 +44,7 @@ export default function SchoolDetails() {
         location: form.location.trim() || null, district: form.district.trim() || null,
         region: form.region.trim() || null, circuit: form.circuit.trim() || null,
         next_term_opening_date: form.next_term_opening_date || null,
-        class_score_max: cls, exam_score_max: exam,
+        headteacher_name: form.headteacher_name.trim() || null,
       },
       { onConflict: 'singleton' },
     )
@@ -121,10 +119,12 @@ export default function SchoolDetails() {
         <label className={label}>District<input value={form.district} onChange={set('district')} className={input} /></label>
         <label className={label}>Region<input value={form.region} onChange={set('region')} className={input} /></label>
         <label className={label}>Circuit<input value={form.circuit} onChange={set('circuit')} className={input} /></label>
-        <label className={label}>Next term opens (printed on report cards)<input type="date" value={form.next_term_opening_date} onChange={set('next_term_opening_date')} className={input} /></label>
-        <label className={label}>Class score is out of<input inputMode="decimal" value={form.class_score_max} onChange={set('class_score_max')} className={input} /></label>
-        <label className={label}>Exam score is out of<input inputMode="decimal" value={form.exam_score_max} onChange={set('exam_score_max')} className={input} /></label>
-        <p className="text-xs text-slate-500">Normally 30 and 70. Together they must make 100, because the total and grade are out of 100.</p>
+        <label className={label}>Headteacher's name (printed on pre-school report cards)<input value={form.headteacher_name} onChange={set('headteacher_name')} className={input} /></label>
+        <label className={label}>Reopening date after the last term of the year
+          <input type="date" value={form.next_term_opening_date} onChange={set('next_term_opening_date')} className={input} />
+        </label>
+        <p className="text-xs text-slate-500">Each term's reopening date on report cards is the start of the next term (Set up, Academic year and terms). This date is used only when there is no next term yet, for example after Term 3.</p>
+        <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Scores are always 30% class work and 70% exam, making a total out of 100.</p>
         {msg && <p className={`rounded-lg p-3 text-sm ${msg.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
         <button className="rounded-lg bg-brand p-3 font-semibold text-white">Save</button>
       </form>
