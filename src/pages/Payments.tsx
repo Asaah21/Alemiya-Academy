@@ -19,7 +19,7 @@ export default function Payments() {
   const { state } = useAuth()
   const me = state.status === 'ready' ? state.profile.full_name : ''
   const isAdmin = state.status === 'ready' && state.profile.role === 'admin'
-  const { schoolName, currentTerm } = useSchool()
+  const { schoolName, currentTerm, partialScholarFee } = useSchool()
   const [students, setStudents] = useState<Student[]>([])
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
   const [terms, setTerms] = useState<Term[]>([])
@@ -67,9 +67,9 @@ export default function Payments() {
       supabase!.from('payments').select('id, student_id, term_id, amount, paid_on, receipt_no, note, status, received_by, void_reason').eq('student_id', student.id).eq('term_id', termId).order('created_at', { ascending: false }),
     ])
     if (fees.error || pays.error) return setMsg({ ok: false, text: 'Could not load the fees. Please try again.' })
-    setOwed(owedFor(totalFees((fees.data ?? []).map((f) => ({ amount: Number(f.amount) }))), student.fee_status))
+    setOwed(owedFor(totalFees((fees.data ?? []).map((f) => ({ amount: Number(f.amount) }))), student.fee_status, partialScholarFee))
     setPayments(((pays.data ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) })))
-  }, [student, termId])
+  }, [student, termId, partialScholarFee])
   useEffect(() => { setReceipt(null); setPayments([]); setOwed(0); load() }, [load])
 
   const bal = balanceOf(owed, payments)

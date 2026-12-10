@@ -41,13 +41,14 @@ export function itemsToCopy(source: { name: string; amount: number }[], existing
 // Fee concessions: some pupils are scholars (pay nothing) and some pay half. Partial payments are always allowed.
 // ---------------------------------------------------------------------------
 export type FeeStatus = 'full' | 'half' | 'scholar'
-export const FEE_STATUS_LABELS: Record<FeeStatus, string> = { full: 'Full fees', half: 'Half fees', scholar: 'Scholarship (no fees)' }
+export const FEE_STATUS_LABELS: Record<FeeStatus, string> = { full: 'Full fees', half: 'Partial scholar (half fees)', scholar: 'Scholar (no fees)' }
 
-export const feeFactor = (status: string | null | undefined): number => (status === 'scholar' ? 0 : status === 'half' ? 0.5 : 1)
+export const DEFAULT_PARTIAL_FEE = 205 // what a partial scholar pays for a term; the Admin can change it in School details
 
 // What a pupil owes for a term: the class fees times the pupil's fee factor, to the pesewa. Same rule as the database.
-export function owedFor(classFeesTotal: number, status: string | null | undefined): number {
-  return Math.round(classFeesTotal * feeFactor(status) * 100) / 100
+export function owedFor(classFeesTotal: number, status: string | null | undefined, partialFee = DEFAULT_PARTIAL_FEE): number {
+  const v = status === 'scholar' ? 0 : status === 'half' ? Math.min(classFeesTotal, partialFee) : classFeesTotal
+  return Math.round(v * 100) / 100
 }
 
 export type ClassRef = { id: string; section: 'preschool' | 'primary' }

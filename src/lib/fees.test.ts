@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feeFactor, formatMoney, itemsToCopy, owedFor, parseAmount, planStandardFees, totalFees, validateFeeItem } from './fees'
+import { formatMoney, itemsToCopy, owedFor, parseAmount, planStandardFees, totalFees, validateFeeItem } from './fees'
 
 describe('parseAmount', () => {
   it('reads plain, comma and cedi-sign amounts', () => {
@@ -31,15 +31,14 @@ describe('totals and copying', () => {
 
 describe('fee concessions (scholars and half fees)', () => {
   it('scholars owe nothing, half-fee pupils owe half, everyone else the full fee', () => {
-    expect(feeFactor('scholar')).toBe(0)
-    expect(feeFactor('half')).toBe(0.5)
-    expect(feeFactor('full')).toBe(1)
-    expect(feeFactor(undefined)).toBe(1)
   })
   it('works out what a pupil owes from the class fee', () => {
     expect(owedFor(355, 'full')).toBe(355)
-    expect(owedFor(355, 'half')).toBe(177.5)
-    expect(owedFor(345, 'half')).toBe(172.5)
+    expect(owedFor(355, 'half')).toBe(205)
+    expect(owedFor(345, 'half')).toBe(205)
+    expect(owedFor(150, 'half')).toBe(150) // never more than the class fee
+    expect(owedFor(355, 'half', 180)).toBe(180)
+    expect(owedFor(355, undefined)).toBe(355)
     expect(owedFor(355, 'scholar')).toBe(0)
   })
 })

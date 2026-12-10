@@ -54,7 +54,7 @@ describe('half fees and scholars', () => {
     const r = await asUser(db, id.staff, async () => (await db.query<{ full_name: string; owed: string; balance: string }>(`select * from fee_balances($1, $2)`, [id.t, id.c])).rows)
     const by = Object.fromEntries(r.map((x) => [x.full_name, [Number(x.owed), Number(x.balance)]]))
     expect(by.Full).toEqual([355, 355])
-    expect(by.Half).toEqual([177.5, 77.5])
+    expect(by.Half).toEqual([205, 105])
     expect(by.Scholar).toEqual([0, 0])
   })
 
@@ -85,7 +85,24 @@ describe('pilot data scripts', () => {
     await db.exec(sql('mark_all_paid.sql'))
     expect(await count(db, 'select count(*) n from payments')).toBe(3)
     expect(await count(db, "select count(distinct receipt_no) n from payments where receipt_no ~ ('^R-' || to_char(current_date,'YYYY') || '-000[123]$')")).toBe(3)
-    expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(345 + 355 + 177.5)
+    expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(345 + 355 + 205)
     expect(await count(db, "select count(*) n from students where locality = 'Nabango'")).toBe(1)
+  })
+})
+
+describe('partial scholar fee is a fixed amount from School details', () => {
+  it('uses 205 by default, follows the setting, never exceeds the class fee, and reaches the balances', async () => {
+    const db = await createTestDb()
+    await db.exec(sql('sample_data.sql'))
+    await db.exec(sql('reset_for_pilot.sql').replace("confirmed text := 'NO'", "confirmed text := 'YES'"))
+    const owed = async (total: number, st: string) => Number((await db.query<{ v: string }>(`select fee_owed(${total}, '${st}') v`)).rows[0].v)
+    expect([await owed(355, 'half'), await owed(345, 'half'), await owed(150, 'half'), await owed(355, 'full'), await owed(355, 'scholar')]).toEqual([205, 205, 150, 355, 0])
+    await db.exec(`update settings set partial_scholar_fee = 180`)
+    expect(await owed(355, 'half')).toBe(180)
+    const c = (await db.query<{ id: string }>(`select id from classes where name = 'Basic 6'`)).rows[0].id
+    await db.exec(`insert into students (full_name, gender, class_id, fee_status) values ('P', null, '${c}', 'half')`)
+    const t = (await db.query<{ id: string }>(`select id from terms where is_current`)).rows[0].id
+    const b = (await db.query<{ owed: string; arrears: string }>(`select owed, arrears from fee_balances($1, $2)`, [t, c])).rows[0]
+    expect([Number(b.owed), Number(b.arrears)]).toEqual([180, 0])
   })
 })

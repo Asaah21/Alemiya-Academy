@@ -7,9 +7,9 @@ import { supabase } from '../lib/supabase'
 
 type Form = {
   school_name: string; location: string; district: string; region: string; circuit: string
-  next_term_opening_date: string; headteacher_name: string
+  next_term_opening_date: string; headteacher_name: string; partial_scholar_fee: string
 }
-const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', headteacher_name: '' }
+const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', headteacher_name: '', partial_scholar_fee: '205' }
 
 export default function SchoolDetails() {
   const { reload, logoUrl } = useSchool()
@@ -27,6 +27,7 @@ export default function SchoolDetails() {
           region: data.region ?? '', circuit: data.circuit ?? '',
           next_term_opening_date: data.next_term_opening_date ?? '',
           headteacher_name: data.headteacher_name ?? '',
+          partial_scholar_fee: String(data.partial_scholar_fee ?? 205),
         })
       }
     })
@@ -37,6 +38,8 @@ export default function SchoolDetails() {
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!form.school_name.trim()) return setMsg({ ok: false, text: 'Enter the school name.' })
+    const partial = Number(form.partial_scholar_fee)
+    if (!Number.isFinite(partial) || partial < 0 || partial > 100000) return setMsg({ ok: false, text: 'Enter what a partial scholar pays, for example 205.' })
     const { error } = await supabase!.from('settings').upsert(
       {
         singleton: true,
@@ -45,6 +48,7 @@ export default function SchoolDetails() {
         region: form.region.trim() || null, circuit: form.circuit.trim() || null,
         next_term_opening_date: form.next_term_opening_date || null,
         headteacher_name: form.headteacher_name.trim() || null,
+        partial_scholar_fee: partial,
       },
       { onConflict: 'singleton' },
     )
@@ -119,6 +123,7 @@ export default function SchoolDetails() {
         <label className={label}>District<input value={form.district} onChange={set('district')} className={input} /></label>
         <label className={label}>Region<input value={form.region} onChange={set('region')} className={input} /></label>
         <label className={label}>Circuit<input value={form.circuit} onChange={set('circuit')} className={input} /></label>
+        <label className={label}>What a partial scholar pays each term (GH₵)<input inputMode="decimal" value={form.partial_scholar_fee} onChange={set('partial_scholar_fee')} className={input} /></label>
         <label className={label}>Headteacher's name (printed on pre-school report cards)<input value={form.headteacher_name} onChange={set('headteacher_name')} className={input} /></label>
         <label className={label}>Reopening date after the last term of the year
           <input type="date" value={form.next_term_opening_date} onChange={set('next_term_opening_date')} className={input} />
