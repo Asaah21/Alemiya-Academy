@@ -66,12 +66,25 @@ describe('enrolment_turnover', () => {
 
   it('lists every class and gender, even with no movements', async () => {
     const rows = (await db.query(`select * from enrolment_turnover($1)`, [id.t1])).rows
-    expect(rows).toHaveLength(4) // 2 classes x 2 genders
+    expect(rows).toHaveLength(6) // 2 classes x (boys, girls, gender not stated)
   })
 
   it('lists the students behind the numbers with date and reason', async () => {
     const rows = (await db.query<{ full_name: string; movement: string; moved_on: Date; reason: string }>(`select * from turnover_students($1)`, [id.t1])).rows
     expect(rows.map((r) => [r.full_name, r.movement])).toEqual([['Kofi', 'new'], ['Esi', 'transfer_in'], ['Ama', 'withdrawn'], ['Kofi', 'transfer_out']])
     expect(rows[0].reason).toBe('r')
+  })
+})
+
+describe('students without a gender', () => {
+  it('are counted on their own line so the class totals still add up', async () => {
+    const db = await createTestDb()
+    const c = (await db.query<{ id: string }>(`insert into classes (name, level_order) values ('Basic 1', 1) returning id`)).rows[0].id
+    const y = (await db.query<{ id: string }>(`insert into academic_years (name,start_date,end_date,is_current) values ('2026/2027','2026-09-01','2027-07-31',true) returning id`)).rows[0].id
+    const t = (await db.query<{ id: string }>(`insert into terms (academic_year_id,name,start_date,end_date,is_current) values ($1,'Term 1','2026-09-07','2026-12-17',true) returning id`, [y])).rows[0].id
+    await db.exec(`insert into students (full_name, gender, class_id) values ('A', null, '${c}'), ('B', 'male', '${c}')`)
+    const rows = (await db.query<{ gender: string; new_admissions: string; closing: string }>(`select gender, new_admissions, closing from enrolment_turnover($1)`, [t])).rows
+    const by = Object.fromEntries(rows.map((r) => [r.gender, Number(r.closing)]))
+    expect(by).toEqual({ male: 1, female: 0, unstated: 1 })
   })
 })

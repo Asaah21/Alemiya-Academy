@@ -10,7 +10,7 @@ import { supabase } from '../lib/supabase'
 import { checkName, checkOptionalPhone } from '../lib/validation'
 
 const today = () => new Date().toISOString().slice(0, 10)
-const blank: StudentInput = { full_name: '', gender: '', date_of_birth: '', class_id: '', guardian_name: '', guardian_phone: '', admitted_on: today() }
+const blank: StudentInput = { full_name: '', gender: '', date_of_birth: '', class_id: '', guardian_name: '', guardian_phone: '', admitted_on: today(), locality: '' }
 
 // New student (Admin or Staff) or view/edit one (only Admin can save changes).
 export default function StudentForm() {
@@ -35,8 +35,8 @@ export default function StudentForm() {
       supabase!.from('students').select('*').eq('id', id).maybeSingle().then(({ data }) => {
         if (!data) return setMsg({ ok: false, text: 'Student not found.' })
         setForm({
-          full_name: data.full_name, gender: data.gender, date_of_birth: data.date_of_birth ?? '', class_id: data.class_id ?? '',
-          guardian_name: data.guardian_name ?? '', guardian_phone: data.guardian_phone ?? '', admitted_on: data.admitted_on ?? '',
+          full_name: data.full_name, gender: data.gender ?? '', date_of_birth: data.date_of_birth ?? '', class_id: data.class_id ?? '',
+          guardian_name: data.guardian_name ?? '', guardian_phone: data.guardian_phone ?? '', admitted_on: data.admitted_on ?? '', locality: data.locality ?? '',
         })
         setFeeStatus((data.fee_status as FeeStatus) ?? 'full')
         setMeta({ admission_no: data.admission_no, status: data.status })
@@ -54,9 +54,9 @@ export default function StudentForm() {
     const name = checkName(form.full_name, 'student’s full name')
     if (!name.ok || !phone.ok) return
     const body = {
-      full_name: name.value, gender: form.gender, class_id: form.class_id,
+      full_name: name.value, gender: form.gender || null, class_id: form.class_id,
       date_of_birth: form.date_of_birth || null, guardian_name: form.guardian_name.trim() ? checkName(form.guardian_name, 'guardian’s name').ok ? form.guardian_name.trim().replace(/\s+/g, ' ') : null : null,
-      guardian_phone: phone.value, admitted_on: form.admitted_on || null,
+      guardian_phone: phone.value, admitted_on: form.admitted_on || null, locality: (form.locality ?? '').trim().replace(/\s+/g, ' ') || null,
       // Only the Admin sets fee concessions (the database enforces this too)
       ...(isAdmin ? { fee_status: feeStatus } : {}),
     }
@@ -114,7 +114,7 @@ export default function StudentForm() {
         <label className={label}>Full name<input disabled={readOnly} value={form.full_name} onChange={set('full_name')} className={input} /></label>
         <label className={label}>Gender
           <select disabled={readOnly} value={form.gender} onChange={set('gender')} className={input}>
-            <option value="">Choose</option><option value="male">Male</option><option value="female">Female</option>
+            <option value="">Not known yet</option><option value="male">Male</option><option value="female">Female</option>
           </select>
         </label>
         <label className={label}>Class
@@ -126,6 +126,7 @@ export default function StudentForm() {
         <label className={label}>Date of birth<input type="date" disabled={readOnly} value={form.date_of_birth} onChange={set('date_of_birth')} className={input} /></label>
         <label className={label}>Guardian name<input disabled={readOnly} value={form.guardian_name} onChange={set('guardian_name')} className={input} /></label>
         <label className={label}>Guardian phone (10 digits)<input inputMode="tel" placeholder="0241234567" disabled={readOnly} value={form.guardian_phone} onChange={set('guardian_phone')} className={input} /></label>
+        <label className={label}>Locality (village or area)<input disabled={readOnly} value={form.locality ?? ''} onChange={set('locality')} className={input} /></label>
         <label className={label}>Date admitted<input type="date" disabled={readOnly} value={form.admitted_on} onChange={set('admitted_on')} className={input} /></label>
         {(isAdmin || !isNew) && (
           <label className={label}>Fees

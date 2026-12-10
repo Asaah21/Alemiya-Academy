@@ -88,3 +88,10 @@ netlify/functions/    server code (invites, parent access codes, parent login)
 - **Start new year** (Set up > Academic year and terms): creates the next year with its three terms (dates moved one year on) and copies the fees. It does not change the current term or move students; make Term 1 current when the year begins, then run Year-end promotion.
 - **Autosave on Enter Scores:** marks are saved a moment after typing stops, and a copy is kept on the device so a refresh or lost signal loses nothing.
 - **Marks from Excel:** on Enter Scores, press "Download sheet", fill in the marks, save as CSV and upload it. The boxes are filled in for checking; students are matched by admission number or name.
+
+## Loading the real school data (pilot)
+1. Run `supabase/migrations/20261209000100_simplify_setup.sql` and `20261209000200_locality_hometown.sql` and `20261210000100_gender_optional.sql` (or let `run_all.sql` do a fresh database).
+2. Optional clean start: `supabase/reset_for_pilot.sql` (change `'NO'` to `'YES'`). It also sets up the 13 classes, subjects and fees.
+3. Set up > Import students: upload the student sheet (Locality is imported).
+4. `supabase/seed_staff.sql`: adds the staff and their classes.
+5. `supabase/mark_all_paid.sql`: records everyone as fully paid this term; then correct the exceptions on the Payments screen.

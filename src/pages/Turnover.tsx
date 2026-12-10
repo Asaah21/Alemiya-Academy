@@ -7,7 +7,7 @@ import { isQuiet, turnoverLines, type TurnoverRow } from '../lib/turnover'
 import { supabase } from '../lib/supabase'
 
 type Term = { id: string; name: string; academic_years: { name: string } | { name: string }[] | null }
-type Who = { student_id: string; full_name: string; admission_no: string; gender: 'male' | 'female'; class_id: string; movement: string; moved_on: string; reason: string | null }
+type Who = { student_id: string; full_name: string; admission_no: string; gender: 'male' | 'female' | null; class_id: string; movement: string; moved_on: string; reason: string | null }
 const yearName = (t: Term) => (Array.isArray(t.academic_years) ? t.academic_years[0]?.name : t.academic_years?.name) ?? ''
 const input = 'rounded-lg border border-slate-300 p-3 text-base'
 const num = (v: unknown) => Number(v ?? 0)
@@ -40,7 +40,7 @@ export default function Turnover() {
     Promise.all([supabase!.rpc('enrolment_turnover', { p_term: termId }), supabase!.rpc('turnover_students', { p_term: termId })]).then(([a, b]) => {
       if (a.error || b.error) setError(true)
       setRows(((a.data ?? []) as Record<string, unknown>[]).map((r) => ({
-        class_id: String(r.class_id), gender: r.gender as 'male' | 'female', opening: num(r.opening), new_admissions: num(r.new_admissions), transfers_in: num(r.transfers_in),
+        class_id: String(r.class_id), gender: r.gender as 'male' | 'female' | 'unstated', opening: num(r.opening), new_admissions: num(r.new_admissions), transfers_in: num(r.transfers_in),
         transfers_out: num(r.transfers_out), withdrawn: num(r.withdrawn), graduated: num(r.graduated), promoted_in: num(r.promoted_in), promoted_out: num(r.promoted_out), closing: num(r.closing),
       })))
       setWho((b.data ?? []) as Who[])
@@ -122,7 +122,7 @@ export default function Turnover() {
             <ul className="flex flex-col gap-2">
               {names.map((w, i) => (
                 <li key={`${w.student_id}${i}`} className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-                  <p className="font-medium">{w.full_name} <span className="text-sm font-normal text-slate-600">({w.gender === 'male' ? 'boy' : 'girl'}, {className.get(w.class_id)})</span></p>
+                  <p className="font-medium">{w.full_name} <span className="text-sm font-normal text-slate-600">({w.gender === 'male' ? 'boy' : w.gender === 'female' ? 'girl' : 'gender not stated'}, {className.get(w.class_id)})</span></p>
                   <p className="text-sm text-slate-600">{MOVEMENT_LABELS[w.movement] ?? w.movement} · {receiptDate(w.moved_on)}{w.reason ? ` · ${w.reason}` : ''}</p>
                 </li>
               ))}

@@ -6,7 +6,7 @@ import { totalDue, type BalanceRow } from './balances'
 
 export type Cell = string | number
 export type Table = { headings: string[]; rows: Cell[][]; total: Cell[] }
-export type StudentInfo = { id: string; class_id: string | null; gender: 'male' | 'female'; status?: string }
+export type StudentInfo = { id: string; class_id: string | null; gender: 'male' | 'female' | null; status?: string }
 export type Filter = { classId: string; gender: 'all' | 'male' | 'female' }
 export type ClassInfo = { id: string; name: string }
 

@@ -11,12 +11,13 @@ export type StudentInput = {
   guardian_name: string
   guardian_phone: string
   admitted_on: string
+  locality?: string
 }
 
 export function validateStudent(s: StudentInput, today = new Date().toISOString().slice(0, 10)): Check {
   const n = checkName(s.full_name, 'student’s full name')
   if (!n.ok) return fail(n.error)
-  if (s.gender !== 'male' && s.gender !== 'female') return fail('Please choose Male or Female.')
+  if (s.gender !== '' && s.gender !== 'male' && s.gender !== 'female') return fail('Please choose Male or Female, or leave it blank.')
   if (!s.class_id) return fail('Please choose the class.')
   const d = checkBirthDate(s.date_of_birth, today)
   if (!d.ok) return fail(d.error)

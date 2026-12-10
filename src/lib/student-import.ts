@@ -9,7 +9,7 @@ export const TEMPLATE_CSV =
 
 export type Rec = {
   full_name: string; gender: string; date_of_birth: string; class_name: string
-  guardian_name: string; guardian_phone: string; admission_no: string
+  guardian_name: string; guardian_phone: string; admission_no: string; locality: string
 }
 
 // Small CSV reader that understands quotes, commas inside quotes and a leading byte-order mark.
@@ -45,6 +45,7 @@ const HEADER_NAMES: { [key in keyof Rec]: string[] } = {
   guardian_name: ['guardianname', 'guardian', 'parentname', 'parent'],
   guardian_phone: ['guardianphone', 'phone', 'parentphone', 'guardiannumber'],
   admission_no: ['admissionnumber', 'admissionno', 'admission'],
+  locality: ['locality', 'town', 'hometown', 'village'],
 }
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '')
 
@@ -58,9 +59,9 @@ export function toRecords(rows: string[][]): Parsed {
   const heads = nonEmpty[0].map(squash)
   const col = {} as { [k in keyof Rec]: number }
   for (const key of Object.keys(HEADER_NAMES) as (keyof Rec)[]) col[key] = heads.findIndex((h) => HEADER_NAMES[key].includes(h))
-  const missing = (['full_name', 'gender', 'class_name'] as const).filter((k) => col[k] < 0)
+  const missing = (['full_name', 'class_name'] as const).filter((k) => col[k] < 0)
   if (missing.length) {
-    const label = { full_name: 'Full name', gender: 'Gender', class_name: 'Class' }
+    const label = { full_name: 'Full name', class_name: 'Class' }
     out.errors.push({ line: 1, message: `The first row must have the headings: ${missing.map((m) => label[m]).join(', ')}. Use the template.` })
     return out
   }
@@ -74,7 +75,7 @@ export function toRecords(rows: string[][]): Parsed {
       line: i + 2,
       rec: {
         full_name: get('full_name'), gender: get('gender'), date_of_birth: get('date_of_birth'), class_name: get('class_name'),
-        guardian_name: get('guardian_name'), guardian_phone: get('guardian_phone'), admission_no: get('admission_no'),
+        guardian_name: get('guardian_name'), guardian_phone: get('guardian_phone'), admission_no: get('admission_no'), locality: get('locality'),
       },
     })
   })
@@ -109,8 +110,8 @@ export function fixPhone(v: string): string {
 }
 
 export type ReadyStudent = {
-  full_name: string; gender: 'male' | 'female'; date_of_birth: string | null; class_id: string
-  guardian_name: string | null; guardian_phone: string | null; admission_no?: string
+  full_name: string; gender: 'male' | 'female' | null; date_of_birth: string | null; class_id: string
+  guardian_name: string | null; guardian_phone: string | null; admission_no?: string; locality: string | null
 }
 export type ImportCheck = { ready: ReadyStudent[]; errors: { line: number; message: string }[] }
 
@@ -132,7 +133,7 @@ export function checkImport(
     const name = rec.full_name.replace(/\s+/g, ' ')
     if (name.length < 2) problems.push('Full name is missing.')
     const gender = parseGender(rec.gender)
-    if (!gender) problems.push('Gender must be Male or Female.')
+    if (!gender && rec.gender.trim()) problems.push('Gender must be Male or Female, or left blank.')
     const classId = classByKey.get(key(rec.class_name))
     if (!classId) problems.push(rec.class_name ? `Class "${rec.class_name}" does not exist.` : 'Class is missing.')
     const dob = parseDate(rec.date_of_birth)
@@ -152,8 +153,8 @@ export function checkImport(
     if (problems.length) errors.push({ line, message: `${name || 'Row'}: ${problems.join(' ')}` })
     else {
       ready.push({
-        full_name: name, gender: gender!, date_of_birth: dob || null, class_id: classId!,
-        guardian_name: rec.guardian_name || null, guardian_phone: phone || null,
+        full_name: name, gender, date_of_birth: dob || null, class_id: classId!,
+        guardian_name: rec.guardian_name || null, guardian_phone: phone || null, locality: rec.locality.replace(/\s+/g, ' ') || null,
         ...(no ? { admission_no: no } : {}),
       })
     }
