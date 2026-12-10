@@ -14,7 +14,7 @@
 --   * the 13 classes, Nursery 1 to JHS 3 (no Creche), Nursery and KG on the pre-school report card, the rest on the primary card
 --   * the subjects printed on the paper report cards, given to each class
 --   * the grading scale 1 to 9 (WASSCE), as printed on the report cards
---   * school fees for every term: GH 345 for pre-school classes and GH 355 for the other classes.
+--   * school fees for every term: GH 355 for pre-school classes and GH 345 for the other classes.
 --     Scholars and half-fee pupils are marked on the student's page; part payments are always allowed.
 
 do $$
@@ -99,7 +99,7 @@ insert into public.grade_scale (min_score, max_score, grade, remark) values
 
 -- School fees for every term of the year
 insert into public.fee_items (class_id, term_id, name, amount)
-select c.id, t.id, 'School fees', case when c.section = 'preschool' then 345 else 355 end
+select c.id, t.id, 'School fees', case when c.section = 'preschool' then 355 else 345 end
   from public.classes c cross join public.terms t;
 
 commit;

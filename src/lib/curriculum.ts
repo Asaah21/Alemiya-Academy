@@ -34,7 +34,7 @@ export const STANDARD_CLASSES: { name: string; section: Section }[] = [
 ]
 
 // School fees for one term, in cedis.
-export const STANDARD_FEES: Record<Section, number> = { preschool: 345, primary: 355 }
+export const STANDARD_FEES: Record<Section, number> = { preschool: 355, primary: 345 }
 export const FEE_NAME = 'School fees'
 
 // Guesses a class's section from its name, for a class the Admin adds by hand.

@@ -1,4 +1,4 @@
--- Sets the school fees for the CURRENT TERM: GHS 345 for the pre-school classes (Nursery and KG) and GHS 355 for every
+-- Sets the school fees for the CURRENT TERM: GHS 355 for the pre-school classes (Nursery and KG) and GHS 345 for every
 -- other class. Each class gets one fee line called "School fees".
 -- (You can also do this on the Fees screen: Set up > Fees > Standard school fees for the whole school.)
 -- Any other fee lines already entered for this term are replaced (the old ones stay in the history).
@@ -17,7 +17,7 @@ begin
   delete from public.fee_items where term_id = v_term;
   insert into public.fee_items (class_id, term_id, name, amount)
   select id, v_term, 'School fees',
-         case when section = 'preschool' then 345 else 355 end
+         case when section = 'preschool' then 355 else 345 end
   from public.classes;
   get diagnostics v_n = row_count;
   raise notice 'School fees set for % classes.', v_n;

@@ -24,8 +24,8 @@ describe('subjects and fees from the paper cards', () => {
     expect(PRESCHOOL_SUBJECTS).toHaveLength(10)
     expect(PRIMARY_SUBJECTS).toHaveLength(8)
   })
-  it('fees are 345 for pre-school and 355 for primary', () => {
-    expect(STANDARD_FEES).toEqual({ preschool: 345, primary: 355 })
+  it('fees are 355 for pre-school and 345 for primary', () => {
+    expect(STANDARD_FEES).toEqual({ preschool: 355, primary: 345 })
   })
   it('sorts subjects in card order, extra subjects last', () => {
     const names = ['History', 'Computing', 'English Language', 'Mathematics'].map((name) => ({ name }))

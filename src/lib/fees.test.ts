@@ -43,25 +43,25 @@ describe('fee concessions (scholars and half fees)', () => {
   })
 })
 
-describe('planStandardFees (GH 345 pre-school, GH 355 primary)', () => {
+describe('planStandardFees (GH 355 pre-school, GH 345 primary)', () => {
   const classes = [{ id: 'n1', section: 'preschool' as const }, { id: 'b1', section: 'primary' as const }]
-  const amounts = { preschool: 345, primary: 355 }
+  const amounts = { preschool: 355, primary: 345 }
   it('adds one School fees line per class and term at the right amount', () => {
     const p = planStandardFees(classes, [{ id: 't1', status: 'open' }, { id: 't2', status: 'open' }], [], amounts)
     expect(p.inserts).toEqual([
-      { class_id: 'n1', term_id: 't1', name: 'School fees', amount: 345 }, { class_id: 'b1', term_id: 't1', name: 'School fees', amount: 355 },
-      { class_id: 'n1', term_id: 't2', name: 'School fees', amount: 345 }, { class_id: 'b1', term_id: 't2', name: 'School fees', amount: 355 },
+      { class_id: 'n1', term_id: 't1', name: 'School fees', amount: 355 }, { class_id: 'b1', term_id: 't1', name: 'School fees', amount: 345 },
+      { class_id: 'n1', term_id: 't2', name: 'School fees', amount: 355 }, { class_id: 'b1', term_id: 't2', name: 'School fees', amount: 345 },
     ])
     expect(p.updates).toEqual([])
   })
   it('changes an existing line instead of adding a second one, and leaves matching lines alone', () => {
     const existing = [
       { id: 'f1', class_id: 'n1', term_id: 't1', name: 'School fees', amount: 300 },
-      { id: 'f2', class_id: 'b1', term_id: 't1', name: 'school fees', amount: 355 },
+      { id: 'f2', class_id: 'b1', term_id: 't1', name: 'school fees', amount: 345 },
     ]
     const p = planStandardFees(classes, [{ id: 't1', status: 'open' }], existing, amounts)
     expect(p.inserts).toEqual([])
-    expect(p.updates).toEqual([{ id: 'f1', amount: 345 }])
+    expect(p.updates).toEqual([{ id: 'f1', amount: 355 }])
   })
   it('does not touch a closed term', () => {
     const p = planStandardFees(classes, [{ id: 't1', status: 'closed' }, { id: 't2', status: 'open' }], [], amounts)

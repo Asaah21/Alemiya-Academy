@@ -95,7 +95,7 @@ export default function StudentFees() {
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-slate-600">Owed {formatMoney(r.owed)} · Paid {formatMoney(r.paid)} · <Link to={`/fees?student=${r.id}`} className="font-bold underline">Open in Fees</Link></span>
+              <span className="text-slate-600">Term fees {formatMoney(r.owed)} · Paid {formatMoney(r.paid)} · <Link to={`/fees?student=${r.id}`} className="font-bold underline">Open in Fees</Link></span>
               <label className="flex items-center gap-2 text-slate-600">Fee status
                 <select value={r.fee_status} disabled={!isAdmin} onChange={(e) => setStatus(r, e.target.value as FeeStatus)} className="rounded-lg border border-slate-300 px-2 py-2 text-sm disabled:bg-slate-100" aria-label={`Fee status for ${r.full_name}`}>
                   {(Object.keys(STATUS_OPTIONS) as FeeStatus[]).map((s) => <option key={s} value={s}>{STATUS_OPTIONS[s]}</option>)}

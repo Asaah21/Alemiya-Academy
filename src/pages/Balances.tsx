@@ -84,7 +84,7 @@ export default function Balances() {
           {shown.length === 0 ? <p className="rounded-xl border border-slate-200 bg-white p-4 text-slate-600 shadow-sm">{rows.length === 0 ? 'No active students.' : 'Nobody owes anything. Well done!'}</p> : (
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
               <table className="w-full min-w-[34rem] text-left text-sm">
-                <thead className="bg-slate-100"><tr><th className="p-3">Student</th><th className="p-3">Class</th><th className="p-3">Owed</th><th className="p-3">Paid</th><th className="p-3">Arrears</th><th className="p-3">Still owes</th></tr></thead>
+                <thead className="bg-slate-100"><tr><th className="p-3">Student</th><th className="p-3">Class</th><th className="p-3">Term fees</th><th className="p-3">Paid</th><th className="p-3">Arrears</th><th className="p-3">Still owes</th></tr></thead>
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.student_id} className="border-t border-slate-200">
