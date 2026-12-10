@@ -33,3 +33,21 @@ describe('fee overview', () => {
     expect(countByFilter(rows)).toEqual({ all: 4, owing: 2, paid: 1, partial: 1, scholar: 1 })
   })
 })
+
+import { overviewTotals } from './fee-overview'
+import { filterStudents } from './students'
+describe('scholar search and totals', () => {
+  it('finds scholars and partial scholars by typing the words', () => {
+    const s = (q: string) => ids(filterOverview(rows, { search: q, classId: '', filter: 'all' }, cls))
+    expect(s('scholar')).toEqual(['3', '4'])
+    expect(s('partial')).toEqual(['3'])
+    expect(s('owing')).toEqual(['2', '3'])
+    const stu = [{ ...rows[0], status: 'active' }, { ...rows[2], status: 'active' }, { ...rows[3], status: 'active' }]
+    expect(filterStudents(stu, { search: 'partial', classId: '', status: '' }).map((x) => x.id)).toEqual(['3'])
+    expect(filterStudents(stu, { search: 'scholar', classId: '', status: '' }).map((x) => x.id)).toEqual(['3', '4'])
+  })
+  it('expected fees drop when a student becomes a scholar or partial scholar', () => {
+    expect(overviewTotals(rows)).toEqual({ students: 4, expected: 355 + 355 + 177.5 + 0, collected: 355 + 100 + 100, outstanding: 255 + 77.5 })
+    expect(overviewTotals([row({ fee_status: 'half', owed: 205, paid: 0, balance: 205 })]).expected).toBe(205)
+  })
+})
