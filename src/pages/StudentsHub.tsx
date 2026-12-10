@@ -47,7 +47,7 @@ export default function StudentsHub() {
       <PageHeader title="Students" subtitle="Numbers, attendance and everything for students" action={{ to: '/students/new', label: 'Add a new student', icon: UserPlus }} />
       <ErrorNote show={error} />
       <StatGrid>
-        <Stat icon={Users} label="Total students" value={stats ? stats.total : '–'} />
+        <Stat icon={Users} label="Total students" value={stats ? stats.total : '–'} hint="Tap to view, search and check fees" to="/students/fees" />
         <Stat icon={Users} label="Boys" value={stats ? stats.boys : '–'} />
         <Stat icon={Users} label="Girls" value={stats ? stats.girls : '–'} />
         <Stat icon={Percent} label="Attendance this term" value={stats ? pct(stats.attendance.rate) : '–'} hint={stats && stats.attendance.rate === null ? 'No weeks recorded yet' : undefined} />

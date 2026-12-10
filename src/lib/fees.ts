@@ -41,7 +41,7 @@ export function itemsToCopy(source: { name: string; amount: number }[], existing
 // Fee concessions: some pupils are scholars (pay nothing) and some pay half. Partial payments are always allowed.
 // ---------------------------------------------------------------------------
 export type FeeStatus = 'full' | 'half' | 'scholar'
-export const FEE_STATUS_LABELS: Record<FeeStatus, string> = { full: 'Full fees', half: 'Half fees', scholar: 'Scholarship (no fees)' }
+export const FEE_STATUS_LABELS: Record<FeeStatus, string> = { full: 'Full fees', half: 'Partial scholar (half fees)', scholar: 'Scholar (no fees)' }
 
 export const feeFactor = (status: string | null | undefined): number => (status === 'scholar' ? 0 : status === 'half' ? 0.5 : 1)
 
