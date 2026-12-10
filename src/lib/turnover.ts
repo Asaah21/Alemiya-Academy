@@ -1,7 +1,7 @@
 // Enrolment turnover (rules S3, S4). The database counts the movements; this adds up the rows and works out the rates.
 
 export type TurnoverRow = {
-  class_id: string; gender: 'male' | 'female'
+  class_id: string; gender: 'male' | 'female' | 'unstated'
   opening: number; new_admissions: number; transfers_in: number; transfers_out: number
   withdrawn: number; graduated: number; promoted_in: number; promoted_out: number; closing: number
 }

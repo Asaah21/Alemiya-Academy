@@ -83,3 +83,18 @@ describe('checkImport', () => {
     expect(toRecords(parseCsv(head + lines.join('\n'))).errors).toHaveLength(1)
   })
 })
+
+describe('incomplete data is accepted', () => {
+  const classes = [{ id: 'c1', name: 'Basic 1' }]
+  it('imports students with a blank gender, a missing Gender column, no phone and no date of birth', () => {
+    const blank = checkImport(toRecords(parseCsv('Full name,Gender,Class\nAma Mensah,,Basic 1\nKofi Boateng,Male,Basic 1')), classes, [])
+    expect(blank.errors).toEqual([])
+    expect(blank.ready.map((r) => r.gender)).toEqual([null, 'male'])
+    const noColumn = checkImport(toRecords(parseCsv('Full name,Class\nAma Mensah,Basic 1')), classes, [])
+    expect(noColumn.errors).toEqual([])
+    expect(noColumn.ready[0]).toMatchObject({ gender: null, date_of_birth: null, guardian_phone: null })
+  })
+  it('still rejects a gender that is written but not understood', () => {
+    expect(checkImport(toRecords(parseCsv('Full name,Gender,Class\nAma,Maybe,Basic 1')), classes, []).errors[0].message).toMatch(/Male or Female/)
+  })
+})

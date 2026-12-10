@@ -8,7 +8,7 @@ import { turnoverLines, type TurnoverRow } from '../../lib/turnover'
 export type SnapshotData = {
   term: { id: string; name: string; year: string; start_date: string; end_date: string }
   classes: { id: string; name: string }[]
-  students: { id: string; full_name: string; admission_no: string; gender: 'male' | 'female'; class_id: string | null }[]
+  students: { id: string; full_name: string; admission_no: string; gender: 'male' | 'female' | null; class_id: string | null }[]
   attendance: Totals[]
   staff: { id: string; full_name: string }[]
   staff_attendance: StaffCounts[]

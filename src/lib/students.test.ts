@@ -8,9 +8,10 @@ describe('validateStudent', () => {
     expect(validateStudent(good).ok).toBe(true)
     expect(validateStudent({ ...good, date_of_birth: '', guardian_name: '', guardian_phone: '' }).ok).toBe(true)
   })
-  it('rejects missing name, gender, class, future birth date and bad phone', () => {
+  it('rejects missing name, class, future birth date and bad phone', () => {
     expect(validateStudent({ ...good, full_name: 'A' }).ok).toBe(false)
-    expect(validateStudent({ ...good, gender: '' }).ok).toBe(false)
+    expect(validateStudent({ ...good, gender: '' }).ok).toBe(true) // gender may be unknown for now
+    expect(validateStudent({ ...good, gender: 'x' }).ok).toBe(false)
     expect(validateStudent({ ...good, class_id: '' }).ok).toBe(false)
     expect(validateStudent({ ...good, date_of_birth: '2999-01-01' }).ok).toBe(false)
     expect(validateStudent({ ...good, guardian_phone: 'call me' }).ok).toBe(false)

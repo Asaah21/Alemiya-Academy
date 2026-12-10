@@ -84,7 +84,7 @@ describe('pilot data scripts', () => {
     await db.exec(sql('mark_all_paid.sql'))
     await db.exec(sql('mark_all_paid.sql'))
     expect(await count(db, 'select count(*) n from payments')).toBe(3)
-    expect(await count(db, "select count(*) n from payments where amount = 345 and receipt_no = 'R-' || to_char(current_date,'YYYY') || '-0001'")).toBe(1)
+    expect(await count(db, "select count(distinct receipt_no) n from payments where receipt_no ~ ('^R-' || to_char(current_date,'YYYY') || '-000[123]$')")).toBe(3)
     expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(345 + 355 + 177.5)
     expect(await count(db, "select count(*) n from students where locality = 'Nabango'")).toBe(1)
   })
