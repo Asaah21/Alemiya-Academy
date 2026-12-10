@@ -1,5 +1,4 @@
 // The "all students and their fees" list: who is a scholar or partial scholar, and who still owes this term.
-import { feeFactor } from './fees'
 
 export type OverviewRow = {
   id: string; admission_no: string; full_name: string; class_id: string | null
@@ -20,8 +19,8 @@ export function matchesFilter(r: OverviewRow, f: FeeFilter): boolean {
   switch (f) {
     case 'owing': return isOwing(r)
     case 'paid': return isPaidUp(r)
-    case 'partial': return feeFactor(r.fee_status) === 0.5
-    case 'scholar': return feeFactor(r.fee_status) === 0
+    case 'partial': return r.fee_status === 'half'
+    case 'scholar': return r.fee_status === 'scholar'
     default: return true
   }
 }

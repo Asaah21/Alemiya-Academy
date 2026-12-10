@@ -39,6 +39,7 @@ export default function StudentsHub() {
     { to: '/students', label: 'Student list', hint: 'Search, view and edit records', icon: ListChecks },
     { to: '/attendance', label: 'Weekly attendance', hint: 'Record days absent', icon: CalendarCheck },
     { to: '/attendance/summary', label: 'Attendance summary', hint: 'Rates by class and student', icon: Percent },
+    { to: '/students/complete', label: 'Complete details', hint: 'Add missing gender or date of birth', icon: ListChecks, admin: true },
     { to: '/students/import', label: 'Import from Excel', hint: 'Add many students at once', icon: FileSpreadsheet, admin: true },
   ]
 
@@ -50,22 +51,24 @@ export default function StudentsHub() {
         <Stat icon={Users} label="Total students" value={stats ? stats.total : '–'} hint="Tap to view, search and check fees" to="/students/fees" />
         <Stat icon={Users} label="Boys" value={stats ? stats.boys : '–'} />
         <Stat icon={Users} label="Girls" value={stats ? stats.girls : '–'} />
+        {stats && stats.unstated > 0 && <Stat icon={Users} label="Gender not entered yet" value={stats.unstated} hint="Boys + girls + this = total. Tap to complete." to="/students/complete" />}
         <Stat icon={Percent} label="Attendance this term" value={stats ? pct(stats.attendance.rate) : '–'} hint={stats && stats.attendance.rate === null ? 'No weeks recorded yet' : undefined} />
       </StatGrid>
       <ActionGrid actions={actions.filter((l) => !l.admin || isAdmin)} />
       <Panel title="By class" link={{ to: '/attendance/summary', label: 'Attendance details' }}>
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-slate-500">
-            <tr><th className="px-5 py-3 font-bold">Class</th><th className="px-3 py-3 text-right font-bold">Students</th><th className="px-3 py-3 text-right font-bold">Boys</th><th className="px-3 py-3 text-right font-bold">Girls</th><th className="px-5 py-3 text-right font-bold">Attendance</th></tr>
+            <tr><th className="px-5 py-3 font-bold">Class</th><th className="px-3 py-3 text-right font-bold">Students</th><th className="px-3 py-3 text-right font-bold">Boys</th><th className="px-3 py-3 text-right font-bold">Girls</th><th className="px-3 py-3 text-right font-bold">Not entered</th><th className="px-5 py-3 text-right font-bold">Attendance</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {!stats && <tr><td colSpan={5} className="px-5 py-4 font-medium text-slate-500">Loading…</td></tr>}
+            {!stats && <tr><td colSpan={6} className="px-5 py-4 font-medium text-slate-500">Loading…</td></tr>}
             {stats?.classes.map((c) => (
               <tr key={c.id}>
                 <td className="px-5 py-3 font-bold text-slate-900">{c.name}</td>
                 <td className="px-3 py-3 text-right font-bold tabular-nums">{c.total}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-slate-600">{c.boys}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-slate-600">{c.girls}</td>
+                <td className="px-3 py-3 text-right tabular-nums text-slate-600">{c.unstated}</td>
                 <td className="px-5 py-3 text-right font-bold tabular-nums">{pct(c.attendance.rate)}</td>
               </tr>
             ))}

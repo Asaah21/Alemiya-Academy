@@ -8,6 +8,7 @@ type SchoolContextValue = {
   schoolName: string
   logoUrl: string | null
   currentTerm: CurrentTerm | null
+  partialScholarFee: number
   loaded: boolean
   reload: () => Promise<void>
 }
@@ -16,6 +17,7 @@ const SchoolContext = createContext<SchoolContextValue>({
   schoolName: '',
   logoUrl: null,
   currentTerm: null,
+  partialScholarFee: 205,
   loaded: false,
   reload: async () => {},
 })
@@ -27,12 +29,13 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
   const [schoolName, setSchoolName] = useState('')
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [currentTerm, setCurrentTerm] = useState<CurrentTerm | null>(null)
+  const [partialScholarFee, setPartialScholarFee] = useState(205)
   const [loaded, setLoaded] = useState(false)
 
   const reload = useCallback(async () => {
     if (!supabase) return
     const [s, t] = await Promise.all([
-      supabase.from('settings').select('school_name, logo_url').maybeSingle(),
+      supabase.from('settings').select('school_name, logo_url, partial_scholar_fee').maybeSingle(),
       supabase
         .from('terms')
         .select('id, name, start_date, end_date, academic_year_id, academic_years(name)')
@@ -41,6 +44,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     ])
     setSchoolName(s.data?.school_name ?? '')
     setLogoUrl(s.data?.logo_url ?? null)
+    setPartialScholarFee(Number(s.data?.partial_scholar_fee ?? 205))
     const row = t.data as { id: string; name: string; start_date: string; end_date: string; academic_year_id: string; academic_years: { name: string } | { name: string }[] | null } | null
     if (row) {
       const y = Array.isArray(row.academic_years) ? row.academic_years[0] : row.academic_years
@@ -61,7 +65,7 @@ export function SchoolProvider({ children }: { children: ReactNode }) {
     }
   }, [ready, reload])
 
-  const value = useMemo(() => ({ schoolName, logoUrl, currentTerm, loaded, reload }), [schoolName, logoUrl, currentTerm, loaded, reload])
+  const value = useMemo(() => ({ schoolName, logoUrl, currentTerm, partialScholarFee, loaded, reload }), [schoolName, logoUrl, currentTerm, partialScholarFee, loaded, reload])
   return <SchoolContext.Provider value={value}>{children}</SchoolContext.Provider>
 }
 

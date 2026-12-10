@@ -90,7 +90,7 @@ netlify/functions/    server code (invites, parent access codes, parent login)
 - **Marks from Excel:** on Enter Scores, press "Download sheet", fill in the marks, save as CSV and upload it. The boxes are filled in for checking; students are matched by admission number or name.
 
 ## Loading the real school data (pilot)
-1. Run `supabase/migrations/20261209000100_simplify_setup.sql` and `20261209000200_locality_hometown.sql` and `20261210000100_gender_optional.sql` (or let `run_all.sql` do a fresh database).
+1. Run `supabase/migrations/20261209000100_simplify_setup.sql` and `20261209000200_locality_hometown.sql` and `20261210000100_gender_optional.sql` and `20261210000200_partial_scholar_fee.sql` (or let `run_all.sql` do a fresh database).
 2. Optional clean start: `supabase/reset_for_pilot.sql` (change `'NO'` to `'YES'`). It also sets up the 13 classes, subjects and fees.
 3. Set up > Import students: upload the student sheet (Locality is imported).
 4. `supabase/seed_staff.sql`: adds the staff and their classes.
