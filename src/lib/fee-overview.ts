@@ -1,3 +1,5 @@
+import { feeStatusWords } from './students'
+
 // The "all students and their fees" list: who is a scholar or partial scholar, and who still owes this term.
 
 export type OverviewRow = {
@@ -30,7 +32,7 @@ export function filterOverview(rows: OverviewRow[], o: { search: string; classId
   return rows.filter((r) =>
     (!o.classId || r.class_id === o.classId) &&
     matchesFilter(r, o.filter) &&
-    (!q || [r.full_name, r.admission_no, r.guardian_name ?? '', r.guardian_phone ?? '', className(r.class_id)].some((v) => v.toLowerCase().includes(q))),
+    (!q || [r.full_name, r.admission_no, r.guardian_name ?? '', r.guardian_phone ?? '', className(r.class_id), feeStatusWords(r.fee_status), isOwing(r) ? 'owing' : isPaidUp(r) ? 'paid up' : ''].some((v) => v.toLowerCase().includes(q))),
   )
 }
 
@@ -38,4 +40,15 @@ export function countByFilter(rows: OverviewRow[]): Record<FeeFilter, number> {
   const c: Record<FeeFilter, number> = { all: rows.length, owing: 0, paid: 0, partial: 0, scholar: 0 }
   for (const r of rows) for (const f of ['owing', 'paid', 'partial', 'scholar'] as const) if (matchesFilter(r, f)) c[f]++
   return c
+}
+
+/** Expected, collected and still-owed for the students on screen. Expected already reflects scholars and partial scholars. */
+export function overviewTotals(rows: OverviewRow[]) {
+  const r2 = (n: number) => Math.round(n * 100) / 100
+  return {
+    students: rows.length,
+    expected: r2(rows.reduce((a, r) => a + r.owed, 0)),
+    collected: r2(rows.reduce((a, r) => a + r.paid, 0)),
+    outstanding: r2(rows.reduce((a, r) => a + Math.max(r.balance, 0), 0)),
+  }
 }

@@ -5,7 +5,7 @@ import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
 import { friendlyError } from '../lib/errors'
-import { countByFilter, FEE_FILTER_LABELS, filterOverview, isOwing, type FeeFilter, type OverviewRow } from '../lib/fee-overview'
+import { countByFilter, FEE_FILTER_LABELS, filterOverview, isOwing, overviewTotals, type FeeFilter, type OverviewRow } from '../lib/fee-overview'
 import { FEE_STATUS_LABELS as STATUS_OPTIONS, formatMoney, type FeeStatus } from '../lib/fees'
 import { supabase } from '../lib/supabase'
 
@@ -47,6 +47,7 @@ export default function StudentFees() {
   const className = useCallback((id: string | null) => classes.find((c) => c.id === id)?.name ?? '', [classes])
   const shown = useMemo(() => filterOverview(rows, { search, classId, filter }, className), [rows, search, classId, filter, className])
   const counts = useMemo(() => countByFilter(rows), [rows])
+  const totals = useMemo(() => overviewTotals(shown), [shown])
 
   async function setStatus(r: OverviewRow, status: FeeStatus) {
     const { error: e } = await supabase!.from('students').update({ fee_status: status }).eq('id', r.id)
@@ -59,7 +60,7 @@ export default function StudentFees() {
       <PageHeader title="All students and fees" subtitle={currentTerm ? `Fee position for ${currentTerm.name}. Search, filter and correct a student's fee status.` : 'No current term is set.'} />
       <ErrorNote show={error} />
       {msg && <p className={`rounded-xl p-4 text-sm ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`} role="status">{msg.text}</p>}
-      <input type="search" placeholder="Search name, admission number, guardian, phone or class" value={search} onChange={(e) => setSearch(e.target.value)} className={input} aria-label="Search students" />
+      <input type="search" placeholder="Search name, admission no., guardian, phone, class, or type scholar / partial / owing" value={search} onChange={(e) => setSearch(e.target.value)} className={input} aria-label="Search students" />
       <div className="flex flex-wrap gap-2">
         {(Object.keys(FEE_FILTER_LABELS) as FeeFilter[]).map((f) => (
           <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f}
@@ -71,6 +72,11 @@ export default function StudentFees() {
           <option value="">All classes</option>
           {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
+      </div>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-600">Expected</p><p className="font-bold">{formatMoney(totals.expected)}</p></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-600">Collected</p><p className="font-bold">{formatMoney(totals.collected)}</p></div>
+        <div className="rounded-xl bg-amber-100 p-3 shadow-sm"><p className="text-xs text-slate-600">Still owed</p><p className="font-bold">{formatMoney(totals.outstanding)}</p></div>
       </div>
       <p className="text-sm font-bold text-slate-500">{loading ? 'Loading…' : `${shown.length} of ${rows.length} students shown`}{!isAdmin && ' · only the Admin can change a fee status'}</p>
       <ul className="flex flex-col gap-2">
@@ -89,7 +95,7 @@ export default function StudentFees() {
               </div>
             </div>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-slate-600">Owed {formatMoney(r.owed)} · Paid {formatMoney(r.paid)}</span>
+              <span className="text-slate-600">Owed {formatMoney(r.owed)} · Paid {formatMoney(r.paid)} · <Link to={`/fees?student=${r.id}`} className="font-bold underline">Open in Fees</Link></span>
               <label className="flex items-center gap-2 text-slate-600">Fee status
                 <select value={r.fee_status} disabled={!isAdmin} onChange={(e) => setStatus(r, e.target.value as FeeStatus)} className="rounded-lg border border-slate-300 px-2 py-2 text-sm disabled:bg-slate-100" aria-label={`Fee status for ${r.full_name}`}>
                   {(Object.keys(STATUS_OPTIONS) as FeeStatus[]).map((s) => <option key={s} value={s}>{STATUS_OPTIONS[s]}</option>)}

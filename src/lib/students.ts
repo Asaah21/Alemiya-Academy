@@ -31,7 +31,10 @@ export function validateStudent(s: StudentInput, today = new Date().toISOString(
   return { ok: true }
 }
 
-export type ListedStudent = { admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string }
+export type ListedStudent = { admission_no: string; full_name: string; guardian_name: string | null; guardian_phone: string | null; class_id: string | null; status: string; fee_status?: string }
+
+// Words a search can use to find students by their fee concession: "scholar" finds scholars and partial scholars, "partial" only the partial ones.
+export const feeStatusWords = (status: string | null | undefined): string => (status === 'scholar' ? 'scholar' : status === 'half' ? 'partial scholar' : '')
 
 // Matches name, admission number or guardian name / phone; optional class and status filters.
 export function filterStudents<T extends ListedStudent>(
@@ -43,7 +46,7 @@ export function filterStudents<T extends ListedStudent>(
     if (opts.classId && s.class_id !== opts.classId) return false
     if (opts.status && s.status !== opts.status) return false
     if (!q) return true
-    return [s.full_name, s.admission_no, s.guardian_name ?? '', s.guardian_phone ?? ''].some((v) => v.toLowerCase().includes(q))
+    return [s.full_name, s.admission_no, s.guardian_name ?? '', s.guardian_phone ?? '', feeStatusWords(s.fee_status)].some((v) => v.toLowerCase().includes(q))
   })
 }
 
