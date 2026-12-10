@@ -200,7 +200,7 @@ export default function Payments() {
               {terms.map((t) => <option key={t.id} value={t.id}>{t.name}, {yearName(t)}</option>)}
             </select>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-600">Owes</p><p className="font-bold">{formatMoney(bal.owed)}</p></div>
+              <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-600">Term fees</p><p className="font-bold">{formatMoney(bal.owed)}</p></div>
               <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><p className="text-xs text-slate-600">Paid</p><p className="font-bold">{formatMoney(bal.paid)}</p></div>
               <div className={`rounded-xl p-3 shadow-sm ${bal.balance > 0 ? 'bg-amber-100' : 'bg-green-100'}`}><p className="text-xs text-slate-600">{bal.balance < 0 ? 'Ahead by' : 'Balance'}</p><p className="font-bold">{formatMoney(Math.abs(bal.balance))}</p></div>
             </div>

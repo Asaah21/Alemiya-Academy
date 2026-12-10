@@ -27,8 +27,8 @@ describe('reset_for_pilot.sql', () => {
     expect(await count(db, "select count(*) n from classes where section = 'preschool'")).toBe(4)
     expect(await count(db, 'select count(*) n from terms')).toBe(3)
     expect(await count(db, 'select count(*) n from fee_items')).toBe(39)
-    expect(await count(db, "select count(*) n from fee_items f join classes c on c.id = f.class_id where c.section='preschool' and f.amount = 345")).toBe(12)
-    expect(await count(db, "select count(*) n from fee_items f join classes c on c.id = f.class_id where c.section='primary' and f.amount = 355")).toBe(27)
+    expect(await count(db, "select count(*) n from fee_items f join classes c on c.id = f.class_id where c.section='preschool' and f.amount = 355")).toBe(12)
+    expect(await count(db, "select count(*) n from fee_items f join classes c on c.id = f.class_id where c.section='primary' and f.amount = 345")).toBe(27)
   })
 })
 
@@ -85,7 +85,7 @@ describe('pilot data scripts', () => {
     await db.exec(sql('mark_all_paid.sql'))
     expect(await count(db, 'select count(*) n from payments')).toBe(3)
     expect(await count(db, "select count(distinct receipt_no) n from payments where receipt_no ~ ('^R-' || to_char(current_date,'YYYY') || '-000[123]$')")).toBe(3)
-    expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(345 + 355 + 205)
+    expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(355 + 345 + 205)
     expect(await count(db, "select count(*) n from students where locality = 'Nabango'")).toBe(1)
   })
 })
@@ -104,5 +104,37 @@ describe('partial scholar fee is a fixed amount from School details', () => {
     const t = (await db.query<{ id: string }>(`select id from terms where is_current`)).rows[0].id
     const b = (await db.query<{ owed: string; arrears: string }>(`select owed, arrears from fee_balances($1, $2)`, [t, c])).rows[0]
     expect([Number(b.owed), Number(b.arrears)]).toEqual([180, 0])
+  })
+})
+
+describe('apply_term1_payments.sql', () => {
+  it('turns "paid in full" into the real part payments and fee settings from the defaulters list, and can be repeated', async () => {
+    const db = await createTestDb()
+    await db.exec(sql('reset_for_pilot.sql').replace("confirmed text := 'NO'", "confirmed text := 'YES'"))
+    const cls = async (n: string) => (await db.query<{ id: string }>(`select id from classes where name = $1`, [n])).rows[0].id
+    const b1 = await cls('Basic 1')
+    const n2 = await cls('Nursery 2')
+    const kg2 = await cls('KG 2')
+    const add = (name: string, c: string) => db.query(`insert into students (full_name, class_id) values ($1, $2)`, [name, c])
+    await add('Adagwine Survival', b1) // owes 45 of 345 -> paid 300
+    await add('Awolingo Valatine', b1) // scholar
+    await add('Akolgo Judah', n2) // owes 55 of 355 -> paid 300
+    await add('Amoah Kendrick', kg2) // partial scholar, owes 155 of 205 -> paid 50
+    await add('Not On List', b1) // stays fully paid
+    await db.exec(sql('mark_all_paid.sql'))
+    await db.exec(sql('apply_term1_payments.sql'))
+    await db.exec(sql('apply_term1_payments.sql'))
+    const bal = async () =>
+      Object.fromEntries(
+        (await db.query<{ full_name: string; owed: string; paid: string; balance: string }>(`select * from fee_balances((select id from terms where is_current), null)`)).rows.map((x) => [x.full_name, [Number(x.owed), Number(x.paid), Number(x.balance)]]),
+      )
+    const by = await bal()
+    expect(by['Adagwine Survival']).toEqual([345, 300, 45])
+    expect(by['Awolingo Valatine']).toEqual([0, 0, 0])
+    expect(by['Akolgo Judah']).toEqual([355, 300, 55])
+    expect(by['Amoah Kendrick']).toEqual([205, 50, 155])
+    expect(by['Not On List']).toEqual([345, 345, 0])
+    expect(await count(db, "select count(*) n from students where fee_status = 'scholar'")).toBe(1)
+    expect(await count(db, "select count(*) n from students where fee_status = 'half'")).toBe(1)
   })
 })

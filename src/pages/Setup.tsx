@@ -7,7 +7,7 @@ const LINKS: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/setup/classes', label: 'Classes', hint: 'Add, rename and delete classes, and set their subjects', icon: GraduationCap },
   { to: '/setup/subjects', label: 'Subjects', hint: 'Add, rename and delete subjects', icon: BookOpen },
   { to: '/setup/grades', label: 'Grades', hint: 'Grade bands 1 to 9 and remarks', icon: Medal },
-  { to: '/setup/fees', label: 'Fees', hint: 'What each class pays each term (GH₵ 345 and 355)', icon: Wallet },
+  { to: '/setup/fees', label: 'Fees', hint: 'What each class pays each term (GH₵ 355 and 345)', icon: Wallet },
   { to: '/setup/users', label: 'Users', hint: 'Staff logins and roles', icon: KeyRound },
   { to: '/setup/parents', label: 'Parent access slips', hint: 'Login codes for parents', icon: BadgeCheck },
   { to: '/setup/close', label: 'Close a term', hint: 'Lock records and save a snapshot', icon: Lock },

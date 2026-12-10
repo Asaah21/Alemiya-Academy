@@ -68,7 +68,7 @@ export default function FeeItems() {
   async function applyStandard() {
     const pre = parseAmount(std.preschool)
     const pri = parseAmount(std.primary)
-    if (pre === null || pri === null || pre <= 0 || pri <= 0) return setMsg({ ok: false, text: 'Enter both amounts in cedis, for example 345 and 355.' })
+    if (pre === null || pri === null || pre <= 0 || pri <= 0) return setMsg({ ok: false, text: 'Enter both amounts in cedis, for example 355 and 345.' })
     const picked = terms.find((t) => t.id === termId)
     if (!picked) return setMsg({ ok: false, text: 'Choose the term first.' })
     const chosen = std.scope === 'year' ? terms.filter((t) => t.academic_year_id === picked.academic_year_id) : [picked]
