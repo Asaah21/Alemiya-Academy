@@ -5,7 +5,7 @@ import { checkName, checkOptionalPhone } from '../lib/validation'
 import { filterStaff, validateStaff, type StaffInput } from '../lib/staff'
 import { supabase } from '../lib/supabase'
 
-type Row = { id: string; full_name: string; phone: string | null; subject_notes: string | null; class_id: string | null; status: 'active' | 'inactive' }
+type Row = { id: string; full_name: string; phone: string | null; subject_notes: string | null; class_id: string | null; status: 'active' | 'inactive'; hometown: string | null }
 
 const blank: StaffInput = { full_name: '', phone: '', subject_notes: '', class_id: '' }
 const input = 'rounded-lg border border-slate-300 p-3 text-base'
@@ -22,7 +22,7 @@ export default function Staff() {
 
   const refresh = useCallback(async () => {
     const [s, c] = await Promise.all([
-      supabase!.from('staff').select('id, full_name, phone, subject_notes, class_id, status').order('full_name'),
+      supabase!.from('staff').select('id, full_name, phone, subject_notes, class_id, status, hometown').order('full_name'),
       supabase!.from('classes').select('id, name').order('level_order'),
     ])
     setRows((s.data as Row[]) ?? [])
@@ -41,7 +41,7 @@ export default function Staff() {
     if (!nm.ok || !ph.ok) return
     const body = {
       full_name: nm.value, phone: ph.value,
-      subject_notes: form.subject_notes.trim() || null, class_id: form.class_id || null,
+      subject_notes: form.subject_notes.trim() || null, class_id: form.class_id || null, hometown: (form.hometown ?? '').trim() || null,
     }
     const { error } = editing
       ? await supabase!.from('staff').update(body).eq('id', editing)
@@ -77,6 +77,7 @@ export default function Staff() {
         <h2 className="font-semibold">{editing ? 'Edit staff member' : 'Add a staff member'}</h2>
         <input placeholder="Full name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} className={input} />
         <input inputMode="tel" placeholder="Phone, 10 digits (optional)" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className={input} />
+        <input placeholder="Hometown (optional)" value={form.hometown ?? ''} onChange={(e) => setForm({ ...form, hometown: e.target.value })} className={input} />
         <input placeholder="Subject (optional)" value={form.subject_notes} onChange={(e) => setForm({ ...form, subject_notes: e.target.value })} className={input} />
         <select value={form.class_id} onChange={(e) => setForm({ ...form, class_id: e.target.value })} className={input} aria-label="Class">
           <option value="">Class (optional)</option>
@@ -107,12 +108,12 @@ export default function Staff() {
               </div>
             </div>
             <dl className="flex flex-col gap-1.5 text-sm font-medium text-slate-700">
-              <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" />{r.phone || <span className="text-slate-400">No phone number</span>}</div>
+              <div className="flex items-center gap-2"><Phone className="h-4 w-4 text-slate-400" />{r.phone || <span className="text-slate-400">No phone number</span>}{r.hometown && <span className="ml-3 text-slate-500">· {r.hometown}</span>}</div>
               <div className="flex items-center gap-2"><BookOpen className="h-4 w-4 text-slate-400" />{r.subject_notes || <span className="text-slate-400">No subject</span>}</div>
               <div className="flex items-center gap-2"><GraduationCap className="h-4 w-4 text-slate-400" />{className(r.class_id) || <span className="text-slate-400">No class</span>}</div>
             </dl>
             <div className="mt-auto flex gap-2 text-sm font-bold">
-              <button onClick={() => { setEditing(r.id); setShowForm(true); setForm({ full_name: r.full_name, phone: r.phone ?? '', subject_notes: r.subject_notes ?? '', class_id: r.class_id ?? '' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="rounded-lg border border-slate-300 px-3 py-2 hover:border-brand/40">Edit</button>
+              <button onClick={() => { setEditing(r.id); setShowForm(true); setForm({ full_name: r.full_name, phone: r.phone ?? '', subject_notes: r.subject_notes ?? '', class_id: r.class_id ?? '', hometown: r.hometown ?? '' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="rounded-lg border border-slate-300 px-3 py-2 hover:border-brand/40">Edit</button>
               <button onClick={() => setActive(r, r.status !== 'active')} className="rounded-lg border border-slate-300 px-3 py-2 hover:border-brand/40">{r.status === 'active' ? 'Deactivate' : 'Activate'}</button>
             </div>
           </li>

@@ -66,3 +66,26 @@ describe('half fees and scholars', () => {
     expect(await count(db, `select count(*) n from students where id = '${id.full}' and fee_status = 'half'`)).toBe(1)
   })
 })
+
+describe('pilot data scripts', () => {
+  it('seed_staff.sql adds the staff once and sets the form teachers; mark_all_paid.sql pays everyone once', async () => {
+    const db = await createTestDb()
+    await db.exec(sql('sample_data.sql'))
+    await db.exec(sql('reset_for_pilot.sql').replace("confirmed text := 'NO'", "confirmed text := 'YES'"))
+    await db.exec(sql('seed_staff.sql'))
+    await db.exec(sql('seed_staff.sql'))
+    expect(await count(db, 'select count(*) n from staff')).toBe(10)
+    expect(await count(db, 'select count(*) n from classes where form_teacher_id is not null')).toBe(9)
+    expect(await count(db, "select count(*) n from staff where subject_notes = 'Head teacher' and class_id is null")).toBe(1)
+    const c = (await db.query<{ id: string }>(`select id from classes where name = 'Nursery 1'`)).rows[0].id
+    const b = (await db.query<{ id: string }>(`select id from classes where name = 'Basic 6'`)).rows[0].id
+    await db.exec(`insert into students (full_name, gender, class_id, locality) values ('A','male','${c}','Nabango'), ('B','female','${b}',null), ('C','male','${b}',null)`)
+    await db.exec(`update students set fee_status = 'half' where full_name = 'C'`)
+    await db.exec(sql('mark_all_paid.sql'))
+    await db.exec(sql('mark_all_paid.sql'))
+    expect(await count(db, 'select count(*) n from payments')).toBe(3)
+    expect(await count(db, "select count(*) n from payments where amount = 345 and receipt_no = 'R-' || to_char(current_date,'YYYY') || '-0001'")).toBe(1)
+    expect(await count(db, 'select coalesce(sum(amount),0) n from payments')).toBe(345 + 355 + 177.5)
+    expect(await count(db, "select count(*) n from students where locality = 'Nabango'")).toBe(1)
+  })
+})

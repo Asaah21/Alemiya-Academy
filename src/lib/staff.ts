@@ -3,7 +3,7 @@
 import { checkName, checkOptionalPhone } from './validation'
 export type Check = { ok: true } | { ok: false; error: string }
 
-export type StaffInput = { full_name: string; phone: string; subject_notes: string; class_id: string }
+export type StaffInput = { full_name: string; phone: string; subject_notes: string; class_id: string; hometown?: string }
 
 export function validateStaff(s: StaffInput): Check {
   const n = checkName(s.full_name, 'full name')

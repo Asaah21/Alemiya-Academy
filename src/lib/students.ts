@@ -11,6 +11,7 @@ export type StudentInput = {
   guardian_name: string
   guardian_phone: string
   admitted_on: string
+  locality?: string
 }
 
 export function validateStudent(s: StudentInput, today = new Date().toISOString().slice(0, 10)): Check {
