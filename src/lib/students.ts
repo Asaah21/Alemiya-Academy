@@ -65,6 +65,7 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   graduated: 'Graduated',
   promoted: 'Promoted',
   repeated: 'Repeated the class',
+  reinstated: 'Restored',
 }
 
 // Checks the "move out / bring back" form before it is sent. The database checks again.
