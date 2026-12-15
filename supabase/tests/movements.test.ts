@@ -68,3 +68,26 @@ describe('record_movement', () => {
     expect(h.rows.length).toBe(2)
   })
 })
+
+describe('restoring a removed student', () => {
+  it('needs a reason, is Admin only, keeps the class, and leaves both events on record', async () => {
+    await move(id.admin, id.c, 'withdrawn', '2026-11-02', 'Entered in error: duplicate')
+    expect(await status(id.c)).toBe('withdrawn')
+    await expect(move(id.staff, id.c, 'reinstated')).rejects.toThrow()
+    await expect(move(id.admin, id.c, 'reinstated', '2026-11-03', ' ')).rejects.toThrow(/reason/i)
+    await move(id.admin, id.c, 'reinstated', '2026-11-03', 'Removed by mistake')
+    expect(await status(id.c)).toBe('active')
+    expect((await db.query<{ class_id: string }>(`select class_id from students where id = $1`, [id.c])).rows[0].class_id).toBe(id.cls)
+    expect(await movements(id.c)).toEqual(expect.arrayContaining(['new', 'withdrawn', 'reinstated']))
+    await expect(move(id.admin, id.c, 'reinstated', '2026-11-04', 'again')).rejects.toThrow(/already active/i)
+  })
+
+  it('the enrolment turnover still adds up after a restore', async () => {
+    const t = (await db.query<{ id: string }>(`select id from terms where is_current`)).rows[0].id
+    const rows = await asUser(db, id.admin, async () => (await db.query<{ gender: string; closing: string; transfers_in: string; withdrawn: string }>(`select gender, closing, transfers_in, withdrawn from enrolment_turnover($1) where class_id = $2`, [t, id.cls])).rows)
+    const active = async (g: string) => Number((await db.query<{ n: string }>(`select count(*) n from students where class_id = $1 and gender = $2 and status = 'active'`, [id.cls, g])).rows[0].n)
+    for (const r of rows) expect(Number(r.closing)).toBe(await active(r.gender))
+    const f = rows.find((r) => r.gender === 'female')!
+    expect(Number(f.transfers_in)).toBeGreaterThanOrEqual(2)
+  })
+})

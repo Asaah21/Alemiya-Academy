@@ -4,7 +4,7 @@ import { Archive, BadgeCheck, BookOpen, CalendarDays, ChevronRight, GraduationCa
 const LINKS: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/setup/years', label: 'Academic year and terms', hint: 'Edit the year, term dates and current term', icon: CalendarDays },
   { to: '/setup/school', label: 'School info', hint: 'Name, location, circuit, headteacher', icon: School },
-  { to: '/setup/classes', label: 'Classes', hint: 'Add, rename and delete classes, and set their subjects', icon: GraduationCap },
+  { to: '/setup/classes', label: 'Classes', hint: 'Rename classes and see who is in each', icon: GraduationCap },
   { to: '/setup/subjects', label: 'Subjects', hint: 'Add, rename and delete subjects', icon: BookOpen },
   { to: '/setup/grades', label: 'Grades', hint: 'Grade bands 1 to 9 and remarks', icon: Medal },
   { to: '/setup/fees', label: 'Fees', hint: 'What each class pays each term (GH₵ 355 and 345)', icon: Wallet },
