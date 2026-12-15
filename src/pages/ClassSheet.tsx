@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ErrorNote, PageHeader } from '../components/ui'
+import { STATUS_LABELS } from '../lib/students'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
-import { formatDob, groupByClass, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, sheetTotals, type SheetField, type SheetRow } from '../lib/class-sheet'
+import { asShow, countShows, formatDob, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
 import { formatMoney } from '../lib/fees'
 import { supabase } from '../lib/supabase'
@@ -59,7 +60,8 @@ export default function ClassSheet() {
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState<SheetRow[]>([])
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(params.get('q') ?? '')
+  const [status, setStatus] = useState('active')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [active, setActive] = useState(-1)
@@ -69,7 +71,7 @@ export default function ClassSheet() {
   const load = useCallback(async () => {
     try {
       const [stu, cls, bal] = await Promise.all([
-        fetchAll((from, to) => supabase!.from('students').select('id, admission_no, full_name, class_id, gender, date_of_birth, locality, guardian_name, guardian_phone, fee_status').eq('status', 'active').order('full_name').range(from, to)),
+        fetchAll((from, to) => supabase!.from('students').select('id, admission_no, full_name, class_id, gender, date_of_birth, locality, guardian_name, guardian_phone, fee_status').match(status === 'all' ? {} : { status }).order('full_name').range(from, to)),
         supabase!.from('classes').select('id, name').order('level_order'),
         currentTerm ? supabase!.rpc('fee_balances', { p_term: currentTerm.id, p_class: null }) : Promise.resolve({ data: [], error: null }),
       ])
@@ -82,18 +84,21 @@ export default function ClassSheet() {
       }))
       setError(false)
     } catch { setError(true) } finally { setLoading(false) }
-  }, [currentTerm])
+  }, [currentTerm, status])
   useEffect(() => { load() }, [load])
 
-  const searching = search.trim() !== ''
+  const show: Show = asShow(params.get('show'))
+  const filtering = show !== 'all'
+  const shows = useMemo(() => countShows(rows), [rows])
+  const searching = search.trim() !== '' || filtering // a search or a filter looks across every class
   const allGroups = useMemo(() => groupByClass(rows, classes), [rows, classes])
   const wanted = params.get('class') ?? ''
   const selected = wanted === 'all' ? 'all' : allGroups.find((g) => g.id === wanted)?.id ?? allGroups.find((g) => g.rows.length > 0)?.id ?? 'all'
   const groups = useMemo(() => {
-    const g = groupByClass(searching ? rows.filter((r) => matchesSheetSearch(r, search)) : rows, classes)
+    const g = groupByClass(searching ? rows.filter((r) => matchesShow(r, show) && matchesSheetSearch(r, search)) : rows, classes)
     if (searching) return g.filter((x) => x.rows.length > 0)
     return selected === 'all' ? g.filter((x) => x.rows.length > 0) : g.filter((x) => x.id === selected)
-  }, [rows, classes, search, searching, selected])
+  }, [rows, classes, search, searching, selected, show])
   const flat = useMemo(() => groups.flatMap((g) => g.rows), [groups]) // the rows in the order they appear, for the keyboard and paste
   const index = useMemo(() => new Map(flat.map((r, i) => [r.id, i])), [flat])
   const whole = useMemo(() => sheetTotals(rows), [rows])
@@ -137,18 +142,35 @@ export default function ClassSheet() {
   }
 
   const move = (r: number, c: number) => (dr: number, dc: number) => { focusCell(grid.current, r + dr, c + dc) }
-  const pick = (id: string) => (id === 'all' ? setParams({ class: 'all' }) : setParams({ class: id }))
+  const pick = (id: string) => setParams({ class: id })
+  const setShow = (k: Show) => setParams(k === 'all' ? { class: 'all' } : { class: 'all', show: k })
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-bold ${on ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700'}`
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Class sheet" subtitle={isAdmin ? 'Like Excel: click a cell and type. Enter or the arrows move between rows, Tab moves across. You can paste cells copied from Excel. Everything saves as you go.' : 'Every student, class by class. Only the Admin can edit this sheet.'} />
+      <PageHeader title="Students" subtitle={isAdmin ? 'Like Excel: click a cell and type. Enter or the arrows move between rows, Tab moves across. You can paste cells copied from Excel. Everything saves as you go.' : 'Every student, class by class. Only the Admin can edit this sheet.'} />
       <ErrorNote show={error} />
       {msg && <p className={`sticky top-2 z-30 rounded-xl p-3 text-sm shadow ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`} role="status">{msg.text}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Link to="/students/new" className="rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white">Add student</Link>
+        {isAdmin && <Link to="/students/import" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Import from Excel</Link>}
+        {isAdmin && <Link to="/students/check" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Data check</Link>}
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" aria-label="Which students">
+          <option value="active">Current students</option>
+          {Object.entries(STATUS_LABELS).filter(([k]) => k !== 'active').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <option value="all">Everyone ever enrolled</option>
+        </select>
+      </div>
       <input type="search" placeholder="Search name, admission number, locality, guardian or phone (all classes)" value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-lg border border-slate-300 p-3 text-base" aria-label="Search students" />
       <div className="flex flex-wrap gap-2">
         {allGroups.map((g) => <button key={g.id || 'none'} onClick={() => pick(g.id || 'all')} aria-pressed={!searching && selected === g.id} className={chip(!searching && selected === g.id)}>{g.name} ({g.rows.length})</button>)}
         <button onClick={() => pick('all')} aria-pressed={!searching && selected === 'all'} className={chip(!searching && selected === 'all')}>All classes ({whole.students})</button>
+      </div>
+      <div className="flex flex-wrap gap-2" aria-label="Show only">
+        <span className="self-center text-xs font-bold uppercase tracking-wide text-slate-500">Show</span>
+        {SHOW_KEYS.filter((k) => k === 'all' || k === show || shows[k] > 0).map((k) => (
+          <button key={k} onClick={() => setShow(k)} aria-pressed={show === k} className={`rounded-full border px-3 py-1 text-xs font-bold ${show === k ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-300 bg-white text-slate-700'}`}>{SHOW_LABELS[k]}{k === 'all' ? '' : ` (${shows[k]})`}</button>
+        ))}
       </div>
       <p className="text-sm text-slate-600">
         {loading ? 'Loading…' : `${shownTotals.students} shown · ${shownTotals.boys} boys, ${shownTotals.girls} girls${shownTotals.noGender ? `, ${shownTotals.noGender} gender not entered` : ''}${shownTotals.noDob ? ` · ${shownTotals.noDob} without a date of birth` : ''}`}

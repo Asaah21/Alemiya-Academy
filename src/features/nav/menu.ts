@@ -19,6 +19,7 @@ export const GROUPS: Group[] = [
         links: [
           { label: 'Add a new student', path: '/students/new', roles: both },
           { label: 'Student list', path: '/students', roles: both },
+          { label: 'Data check', path: '/students/check', roles: admin },
           { label: 'Import students from Excel', path: '/students/import', roles: admin },
           { label: 'Weekly attendance', path: '/attendance', roles: both },
           { label: 'Attendance summary', path: '/attendance/summary', roles: both },
