@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ErrorNote, PageHeader } from '../components/ui'
 import { STATUS_LABELS } from '../lib/students'
+import { formatDate } from '../lib/terms'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
-import { asShow, countShows, formatDob, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
+import { asShow, buildRemoval, buildRestore, countShows, formatDob, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
 import { formatMoney } from '../lib/fees'
 import { supabase } from '../lib/supabase'
@@ -53,6 +54,45 @@ function TextCell({ r, c, value, label, disabled, type = 'text', onCommit, onPas
   )
 }
 
+// Asks why a student is being removed from (or put back on) the school list. Nothing is deleted: the reason goes into the student's history.
+function ChangeDialog({ row, removing, className, onCancel, onConfirm }: {
+  row: SheetRow; removing: boolean; className: string; onCancel: () => void; onConfirm: (f: { kind: RemoveKind; date: string; reason: string }) => Promise<string | null>
+}) {
+  const [f, setF] = useState<{ kind: RemoveKind; date: string; reason: string }>({ kind: 'left', date: new Date().toISOString().slice(0, 10), reason: '' })
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const field = 'rounded-lg border border-slate-300 p-3 text-base'
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label={removing ? 'Remove student' : 'Restore student'}>
+      <form className="flex w-full max-w-md flex-col gap-3 rounded-2xl bg-white p-5 shadow-xl" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(await onConfirm(f)); setBusy(false) }}>
+        <h2 className="text-lg font-bold text-slate-900">{removing ? 'Remove from the school list' : 'Restore to the school list'}</h2>
+        <p className="text-sm text-slate-700"><strong>{row.full_name}</strong>{className ? `, ${className}` : ''}.{' '}
+          {removing
+            ? `They disappear from the class lists, counts, attendance and fee totals${row.balance > 0.004 ? ` (they owe GH₵ ${row.balance.toFixed(2)}, which stays on record)` : ''}. Nothing is deleted, and you can restore them any time.`
+            : 'They come back into their class, and into the counts and fee totals. The withdrawal stays in their history.'}</p>
+        {removing && (
+          <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">What happened?
+            <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as RemoveKind })} className={field}>
+              {(Object.keys(REMOVE_KINDS) as RemoveKind[]).map((k) => <option key={k} value={k}>{REMOVE_KINDS[k].label}</option>)}
+            </select>
+          </label>
+        )}
+        <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">Date
+          <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={field} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">Reason (required)
+          <input autoFocus value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder={removing ? REMOVE_KINDS[f.kind].hint : 'For example: removed by mistake'} className={field} />
+        </label>
+        {err && <p className="rounded-lg bg-red-100 p-3 text-sm text-red-800" role="alert">{err}</p>}
+        <div className="flex gap-2">
+          <button disabled={busy} className={`flex-1 rounded-lg p-3 font-bold text-white disabled:opacity-60 ${removing ? 'bg-red-700' : 'bg-green-700'}`}>{removing ? 'Remove student' : 'Restore student'}</button>
+          <button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 px-4 font-medium">Cancel</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 export default function ClassSheet() {
   const { state } = useAuth()
   const { currentTerm } = useSchool()
@@ -66,6 +106,8 @@ export default function ClassSheet() {
   const [error, setError] = useState(false)
   const [active, setActive] = useState(-1)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [leaving, setLeaving] = useState<Map<string, { moved_on: string; reason: string | null; movement: string }>>(new Map())
+  const [dialog, setDialog] = useState<SheetRow | null>(null)
   const grid = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -82,6 +124,12 @@ export default function ClassSheet() {
         const b = by.get(s.id)
         return { ...s, fee_status: s.fee_status ?? 'full', owed: Number(b?.owed ?? 0), paid: Number(b?.paid ?? 0), balance: Number(b?.balance ?? 0) }
       }))
+      if (status !== 'active') {
+        const mv = await supabase!.from('student_movements').select('student_id, movement, moved_on, reason').in('movement', ['withdrawn', 'transfer_out', 'graduated']).order('created_at')
+        const m = new Map<string, { moved_on: string; reason: string | null; movement: string }>()
+        for (const x of (mv.data ?? []) as { student_id: string; movement: string; moved_on: string; reason: string | null }[]) m.set(x.student_id, x) // the latest one wins
+        setLeaving(m)
+      }
       setError(false)
     } catch { setError(true) } finally { setLoading(false) }
   }, [currentTerm, status])
@@ -141,6 +189,21 @@ export default function ClassSheet() {
     setMsg(problems.length ? { ok: false, text: `${done} cells pasted, ${problems.length} refused. First problem: ${problems[0]}` } : { ok: true, text: `${done} cells pasted and saved.` })
   }
 
+  const isActive = status === 'active'
+  const tail = 3 + (isActive ? 0 : 2)
+  async function confirmChange(r: SheetRow, f: { kind: RemoveKind; date: string; reason: string }) {
+    const c = isActive ? buildRemoval(f.kind, f.date, f.reason) : buildRestore(f.date, f.reason)
+    if (!c.ok) return c.error
+    const movement = 'movement' in c.value ? c.value.movement : 'reinstated'
+    const { error: e } = await supabase!.rpc('record_movement', { p_student: r.id, p_movement: movement, p_moved_on: c.value.moved_on, p_reason: c.value.reason })
+    if (e) return friendlyError(e, 'Could not save.')
+    setDialog(null)
+    setMsg({ ok: true, text: isActive ? `${r.full_name} removed from the school list. Choose "${STATUS_LABELS[movement === 'transfer_out' ? 'transferred_out' : 'withdrawn']}" in the picker above to see them, and restore them if needed.` : `${r.full_name} restored to the school list.` })
+    await load()
+    return null
+  }
+
+  const names = useMemo(() => new Map(classes.map((c) => [c.id, c.name])), [classes])
   const move = (r: number, c: number) => (dr: number, dc: number) => { focusCell(grid.current, r + dr, c + dc) }
   const pick = (id: string) => setParams({ class: id })
   const setShow = (k: Show) => setParams(k === 'all' ? { class: 'all' } : { class: 'all', show: k })
@@ -193,7 +256,10 @@ export default function ClassSheet() {
               <th className={`${th} text-right`}>Paid</th>
               <th className={`${th} text-right`}>Balance</th>
               <th className={`${th} min-w-[8rem]`}>Admission no.</th>
+              {!isActive && <th className={`${th} min-w-[7rem]`}>Left on</th>}
+              {!isActive && <th className={`${th} min-w-[14rem]`}>Reason</th>}
               <th className={th}>Record</th>
+              {isAdmin && <th className={th}>{isActive ? 'Remove' : 'Restore'}</th>}
             </tr>
           </thead>
           <tbody>
@@ -205,7 +271,7 @@ export default function ClassSheet() {
                     {g.name} <span className="font-normal text-slate-600">· {t.students} students · {t.boys} boys · {t.girls} girls{t.noGender ? ` · ${t.noGender} not entered` : ''}</span>
                   </td>
                   <td className={`${tdNum} font-bold`}>{formatMoney(t.owed)}</td><td className={`${tdNum} font-bold`}>{formatMoney(t.paid)}</td><td className={`${tdNum} font-bold`}>{formatMoney(t.balance)}</td>
-                  <td className="border border-slate-300" colSpan={2}>{g.id && isAdmin && <Link to="/setup/classes" className="px-2 text-xs font-bold text-brand hover:underline">Class settings</Link>}</td>
+                  <td className="border border-slate-300" colSpan={tail - (isAdmin ? 0 : 1) - 1}>{g.id && isAdmin && <Link to="/setup/classes" className="px-2 text-xs font-bold text-brand hover:underline">Class settings</Link>}</td>
                 </tr>,
                 ...g.rows.map((r, n) => {
                   const ri = index.get(r.id) ?? 0
@@ -242,6 +308,9 @@ export default function ClassSheet() {
                       </td>
                       <td className={td}><TextCell r={ri} c={8} label={`Admission number of ${r.full_name}`} value={r.admission_no} disabled={!isAdmin} onCommit={(v) => save(r, 'admission_no', v)} onPaste={(e) => paste(e, ri, 8)} onMove={move(ri, 8)} /></td>
                       <td className="whitespace-nowrap border border-slate-300 px-2 text-center"><Link to={`/students/${r.id}`} className="text-xs font-bold text-brand hover:underline">Open</Link></td>
+                      {!isActive && <td className="whitespace-nowrap border border-slate-300 px-2 text-sm">{leaving.get(r.id) ? formatDate(leaving.get(r.id)!.moved_on) : ''}</td>}
+                      {!isActive && <td className="border border-slate-300 px-2 text-sm">{leaving.get(r.id)?.reason ?? ''}</td>}
+                      {isAdmin && <td className="border border-slate-300 px-2 text-center"><button onClick={() => setDialog(r)} className={`rounded border px-2 py-1 text-xs font-bold ${isActive ? 'border-red-300 text-red-700 hover:bg-red-50' : 'border-green-600 text-green-800 hover:bg-green-50'}`}>{isActive ? 'Remove' : 'Restore'}</button></td>}
                     </tr>
                   )
                 }),
@@ -253,13 +322,14 @@ export default function ClassSheet() {
               <tr className="bg-slate-100 font-bold">
                 <td colSpan={9} className="sticky left-0 border border-slate-300 px-3 py-2">Total shown ({shownTotals.students} students)</td>
                 <td className={tdNum}>{formatMoney(shownTotals.owed)}</td><td className={tdNum}>{formatMoney(shownTotals.paid)}</td><td className={tdNum}>{formatMoney(shownTotals.balance)}</td>
-                <td colSpan={2} className="border border-slate-300" />
+                <td colSpan={tail - (isAdmin ? 0 : 1) - 1} className="border border-slate-300" />
               </tr>
             </tfoot>
           )}
         </table>
         {!loading && flat.length === 0 && <p className="p-4 text-slate-600">{searching ? 'No student matches this search.' : 'No students yet.'}</p>}
       </div>
+      {dialog && <ChangeDialog row={dialog} removing={isActive} className={names.get(dialog.class_id ?? '') ?? ''} onCancel={() => setDialog(null)} onConfirm={(f) => confirmChange(dialog, f)} />}
       <p className="text-sm text-slate-600">
         <strong>Balance</strong> opens that student's fees and receipts, <strong>Open</strong> opens the full student record. To add a student use <Link to="/students/new" className="font-bold underline">Add student</Link>.
         Amber gender cells are not entered yet. Dates are typed day/month/year, for example 25/03/2018.

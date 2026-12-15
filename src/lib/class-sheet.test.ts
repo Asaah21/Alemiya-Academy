@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asShow, countShows, formatDob, matchesShow, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
+import { asShow, buildRemoval, buildRestore, countShows, formatDob, matchesShow, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
 
 const row = (o: Partial<SheetRow>): SheetRow => ({ id: 'x', admission_no: 'A1', full_name: 'Ama', class_id: 'c1', gender: null, date_of_birth: null, locality: null, guardian_name: null, guardian_phone: null, fee_status: 'full', owed: 0, paid: 0, balance: 0, ...o })
 
@@ -80,5 +80,19 @@ describe('show filters', () => {
     expect(asShow('owing')).toBe('owing')
     expect(asShow('rubbish')).toBe('all')
     expect(asShow(null)).toBe('all')
+  })
+})
+
+describe('removing and restoring', () => {
+  it('needs a reason and a sensible date, and records mistakes clearly', () => {
+    expect(buildRemoval('left', '2026-12-01', ' ', '2026-12-15').ok).toBe(false)
+    expect(buildRemoval('left', '2027-01-01', 'Family moved', '2026-12-15').ok).toBe(false)
+    expect(buildRemoval('left', '2026-12-01', 'Family   moved', '2026-12-15')).toEqual({ ok: true, value: { movement: 'withdrawn', reason: 'Family moved', moved_on: '2026-12-01' } })
+    expect(buildRemoval('transfer', '2026-12-01', 'Moved to Bolga', '2026-12-15')).toMatchObject({ ok: true, value: { movement: 'transfer_out' } })
+    expect(buildRemoval('mistake', '2026-12-01', 'entered twice', '2026-12-15')).toMatchObject({ ok: true, value: { movement: 'withdrawn', reason: 'Entered in error: entered twice' } })
+  })
+  it('restoring also needs a reason', () => {
+    expect(buildRestore('2026-12-01', '', '2026-12-15').ok).toBe(false)
+    expect(buildRestore('2026-12-01', 'Removed by mistake', '2026-12-15')).toEqual({ ok: true, value: { reason: 'Removed by mistake', moved_on: '2026-12-01' } })
   })
 })

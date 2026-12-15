@@ -40,10 +40,10 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const movement = active ? f.movement : 'transfer_in'
+    const movement = active ? f.movement : 'reinstated'
     const v = validateMovement({ ...f, movement })
     if (!v.ok) return setMsg({ ok: false, text: v.error })
-    const what = active ? MOVEMENT_LABELS[movement].toLowerCase() : 'return to school'
+    const what = active ? MOVEMENT_LABELS[movement].toLowerCase() : 'restoring to the school list'
     if (!window.confirm(`Record: ${what}, on ${formatDate(f.moved_on)}? This will appear in the student's history and cannot be deleted.`)) return
     const { error } = await supabase!.rpc('record_movement', { p_student: studentId, p_movement: movement, p_moved_on: f.moved_on, p_reason: f.reason })
     if (error) return setMsg({ ok: false, text: friendlyError(error, 'Could not save.') })
@@ -68,7 +68,7 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
 
       {isAdmin && (
         <form onSubmit={submit} className="flex flex-col gap-3 border-t border-slate-200 pt-3">
-          <h3 className="font-medium">{active ? 'Move this student out' : 'Bring this student back'}</h3>
+          <h3 className="font-medium">{active ? 'Move this student out' : 'Restore this student to the school list'}</h3>
           {active && (
             <select value={f.movement} onChange={(e) => setF({ ...f, movement: e.target.value })} className={input} aria-label="What happened">
               <option value="">What happened?</option>
@@ -80,7 +80,7 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
           <input type="date" value={f.moved_on} onChange={(e) => setF({ ...f, moved_on: e.target.value })} className={input} aria-label="Date" />
           <input placeholder={f.movement === 'graduated' ? 'Note (optional)' : 'Reason'} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={input} />
           {msg && <p className={`rounded-lg p-3 text-sm ${msg.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
-          <button className="rounded-lg border border-slate-300 p-3 font-semibold">{active ? 'Record' : 'Record return'}</button>
+          <button className="rounded-lg border border-slate-300 p-3 font-semibold">{active ? 'Record' : 'Restore student'}</button>
         </form>
       )}
     </section>

@@ -129,3 +129,29 @@ export function matchesShow(r: SheetRow, f: Show): boolean {
 }
 export const countShows = (rows: SheetRow[]): Record<Show, number> =>
   Object.fromEntries(SHOW_KEYS.map((k) => [k, rows.filter((r) => matchesShow(r, k)).length])) as Record<Show, number>
+// Removing a student from the school list never deletes anything: it records a withdrawal (or transfer) with a reason,
+// and the student can be restored later. These are the choices offered on the sheet.
+export type RemoveKind = 'left' | 'transfer' | 'mistake'
+export const REMOVE_KINDS: Record<RemoveKind, { label: string; hint: string }> = {
+  left: { label: 'Left the school (withdrawn)', hint: 'For example: family moved, stopped coming, cannot pay.' },
+  transfer: { label: 'Transferred to another school', hint: 'Name the new school if you know it.' },
+  mistake: { label: 'Entered by mistake or duplicate', hint: 'For example: the same child entered twice, or not a pupil here.' },
+}
+
+export function buildRemoval(kind: RemoveKind, movedOn: string, text: string, today = new Date().toISOString().slice(0, 10)): Checked<{ movement: 'withdrawn' | 'transfer_out'; reason: string; moved_on: string }> {
+  const why = tidy(text)
+  if (why.length < 3) return { ok: false, error: 'Please give a reason (at least a few words).' }
+  if (why.length > 200) return { ok: false, error: 'The reason is too long.' }
+  if (!movedOn) return { ok: false, error: 'Choose the date.' }
+  if (movedOn > today) return { ok: false, error: 'The date cannot be in the future.' }
+  return { ok: true, value: { movement: kind === 'transfer' ? 'transfer_out' : 'withdrawn', reason: kind === 'mistake' ? `Entered in error: ${why}` : why, moved_on: movedOn } }
+}
+
+export function buildRestore(movedOn: string, text: string, today = new Date().toISOString().slice(0, 10)): Checked<{ reason: string; moved_on: string }> {
+  const why = tidy(text)
+  if (why.length < 3) return { ok: false, error: 'Please give a reason for restoring this student.' }
+  if (why.length > 200) return { ok: false, error: 'The reason is too long.' }
+  if (!movedOn) return { ok: false, error: 'Choose the date.' }
+  if (movedOn > today) return { ok: false, error: 'The date cannot be in the future.' }
+  return { ok: true, value: { reason: why, moved_on: movedOn } }
+}
