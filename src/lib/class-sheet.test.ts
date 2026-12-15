@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDob, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
+import { asShow, countShows, formatDob, matchesShow, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
 
 const row = (o: Partial<SheetRow>): SheetRow => ({ id: 'x', admission_no: 'A1', full_name: 'Ama', class_id: 'c1', gender: null, date_of_birth: null, locality: null, guardian_name: null, guardian_phone: null, fee_status: 'full', owed: 0, paid: 0, balance: 0, ...o })
 
@@ -68,5 +68,17 @@ describe('matchesSheetSearch', () => {
     const r = row({ full_name: 'Ama Mensah', locality: 'Nabango', guardian_name: 'Kofi', guardian_phone: '0241234567' })
     for (const q of ['mensah', 'nabango', 'kofi', '0241', '']) expect(matchesSheetSearch(r, q)).toBe(true)
     expect(matchesSheetSearch(r, 'zzz')).toBe(false)
+  })
+})
+
+describe('show filters', () => {
+  it('filters by fee and by missing details, and reads the web address safely', () => {
+    const rows = [row({ gender: 'male', balance: 50 }), row({ fee_status: 'half', owed: 205, balance: 0, paid: 205, guardian_phone: '0241234567', guardian_name: 'K', locality: 'N', date_of_birth: '2019-01-01' }), row({ fee_status: 'scholar' })]
+    const c = countShows(rows)
+    expect(c).toMatchObject({ all: 3, owing: 1, paid: 1, partial: 1, scholar: 1, nogender: 2, nodob: 2, nophone: 2 })
+    expect(matchesShow(rows[0], 'owing')).toBe(true)
+    expect(asShow('owing')).toBe('owing')
+    expect(asShow('rubbish')).toBe('all')
+    expect(asShow(null)).toBe('all')
   })
 })

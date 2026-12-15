@@ -1,3 +1,4 @@
+import { isOwing, isPaidUp } from './fee-overview'
 import { checkBirthDate, checkName, checkOptionalPhone, type Checked } from './validation'
 
 // The class-by-class student sheet: one row per pupil, every detail editable in place.
@@ -102,3 +103,29 @@ export function parsePasted(text: string): string[][] | null {
   if (!t.includes('\n') && !t.includes('\t')) return null
   return t.split('\n').map((line) => line.split('\t').map((c) => c.trim()))
 }
+
+// "Show only…" filters on the sheet. The web address carries the choice (/students?show=owing) so other pages can link to it.
+export type Show = 'all' | 'owing' | 'paid' | 'partial' | 'scholar' | 'nogender' | 'nodob' | 'nophone' | 'noguardian' | 'nolocality'
+export const SHOW_LABELS: Record<Show, string> = {
+  all: 'Everyone', owing: 'Owing', paid: 'Paid up', partial: 'Partial scholars', scholar: 'Scholars',
+  nogender: 'No gender', nodob: 'No date of birth', nophone: 'No phone', noguardian: 'No guardian', nolocality: 'No locality',
+}
+export const SHOW_KEYS = Object.keys(SHOW_LABELS) as Show[]
+export const asShow = (v: string | null): Show => (SHOW_KEYS.includes(v as Show) ? (v as Show) : 'all')
+
+export function matchesShow(r: SheetRow, f: Show): boolean {
+  switch (f) {
+    case 'owing': return isOwing(r)
+    case 'paid': return isPaidUp(r)
+    case 'partial': return r.fee_status === 'half'
+    case 'scholar': return r.fee_status === 'scholar'
+    case 'nogender': return r.gender !== 'male' && r.gender !== 'female'
+    case 'nodob': return !r.date_of_birth
+    case 'nophone': return !r.guardian_phone
+    case 'noguardian': return !r.guardian_name
+    case 'nolocality': return !r.locality
+    default: return true
+  }
+}
+export const countShows = (rows: SheetRow[]): Record<Show, number> =>
+  Object.fromEntries(SHOW_KEYS.map((k) => [k, rows.filter((r) => matchesShow(r, k)).length])) as Record<Show, number>

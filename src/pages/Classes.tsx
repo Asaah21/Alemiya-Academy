@@ -201,7 +201,7 @@ export default function Classes() {
                     ))}
                   </ol>
                 )}
-                <Link to={`/students/sheet?class=${c.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">Open in the class sheet (edit details)</Link>
+                <Link to={`/students?class=${c.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">Open in the class sheet (edit details)</Link>
               </div>
             )}
             {open === c.id && (

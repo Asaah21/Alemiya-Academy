@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import RequireAuth from './components/RequireAuth'
 import Account from './pages/Account'
 import AttendanceSummary from './pages/AttendanceSummary'
@@ -8,9 +8,7 @@ import FeeItems from './pages/FeeItems'
 import Grades from './pages/Grades'
 import ImportStudents from './pages/ImportStudents'
 import StudentForm from './pages/StudentForm'
-import Students from './pages/Students'
-import StudentFees from './pages/StudentFees'
-import CompleteDetails from './pages/CompleteDetails'
+import DataCheck from './pages/DataCheck'
 import ClassSheet from './pages/ClassSheet'
 import Subjects from './pages/Subjects'
 import WeeklyAttendance from './pages/WeeklyAttendance'
@@ -65,11 +63,12 @@ export default function App() {
       <Route path="/fees" element={<RequireAuth><Payments /></RequireAuth>} />
       <Route path="/fees/balances" element={<RequireAuth><Balances /></RequireAuth>} />
       <Route path="/fees/cash" element={<RequireAuth role="admin"><DailyCash /></RequireAuth>} />
-      <Route path="/students" element={<RequireAuth><Students /></RequireAuth>} />
+      <Route path="/students" element={<RequireAuth><ClassSheet /></RequireAuth>} />
       <Route path="/students/import" element={<RequireAuth role="admin"><ImportStudents /></RequireAuth>} />
-      <Route path="/students/sheet" element={<RequireAuth><ClassSheet /></RequireAuth>} />
-      <Route path="/students/complete" element={<RequireAuth role="admin"><CompleteDetails /></RequireAuth>} />
-      <Route path="/students/fees" element={<RequireAuth><StudentFees /></RequireAuth>} />
+      <Route path="/students/sheet" element={<Navigate to="/students" replace />} />
+      <Route path="/students/check" element={<RequireAuth role="admin"><DataCheck /></RequireAuth>} />
+      <Route path="/students/complete" element={<Navigate to="/students/check" replace />} />
+      <Route path="/students/fees" element={<Navigate to="/students?show=owing" replace />} />
       <Route path="/students/new" element={<RequireAuth><StudentForm /></RequireAuth>} />
       <Route path="/students/:id" element={<RequireAuth><StudentForm /></RequireAuth>} />
       <Route path="/attendance" element={<RequireAuth><WeeklyAttendance /></RequireAuth>} />
