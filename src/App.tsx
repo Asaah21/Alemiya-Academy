@@ -11,6 +11,7 @@ import StudentForm from './pages/StudentForm'
 import Students from './pages/Students'
 import StudentFees from './pages/StudentFees'
 import CompleteDetails from './pages/CompleteDetails'
+import ClassSheet from './pages/ClassSheet'
 import Subjects from './pages/Subjects'
 import WeeklyAttendance from './pages/WeeklyAttendance'
 import ClassResults from './pages/ClassResults'
@@ -66,6 +67,7 @@ export default function App() {
       <Route path="/fees/cash" element={<RequireAuth role="admin"><DailyCash /></RequireAuth>} />
       <Route path="/students" element={<RequireAuth><Students /></RequireAuth>} />
       <Route path="/students/import" element={<RequireAuth role="admin"><ImportStudents /></RequireAuth>} />
+      <Route path="/students/sheet" element={<RequireAuth><ClassSheet /></RequireAuth>} />
       <Route path="/students/complete" element={<RequireAuth role="admin"><CompleteDetails /></RequireAuth>} />
       <Route path="/students/fees" element={<RequireAuth><StudentFees /></RequireAuth>} />
       <Route path="/students/new" element={<RequireAuth><StudentForm /></RequireAuth>} />

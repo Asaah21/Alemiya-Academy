@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { SECTION_LABELS, STANDARD_CLASSES, STANDARD_SUBJECTS, sectionFromName, type Section } from '../lib/curriculum'
+import { fetchAll } from '../lib/backup'
 import { friendlyError } from '../lib/errors'
 import { supabase } from '../lib/supabase'
 
 type Cls = { id: string; name: string; level_order: number; section: Section }
 type Subject = { id: string; name: string }
+type Pupil = { id: string; full_name: string; class_id: string | null; gender: string | null; admission_no: string }
 
 const input = 'rounded-lg border border-slate-300 p-3 text-base'
 const clean = (t: string) => t.trim().replace(/\s+/g, ' ')
@@ -14,17 +17,21 @@ export default function Classes() {
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [links, setLinks] = useState<Set<string>>(new Set()) // "classId|subjectId"
   const [open, setOpen] = useState<string | null>(null)
+  const [pupils, setPupils] = useState<Pupil[]>([])
+  const [showPupils, setShowPupils] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ id: string; name: string; section: Section } | null>(null)
   const [add, setAdd] = useState<{ name: string; section: Section }>({ name: '', section: 'primary' })
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const refresh = useCallback(async () => {
-    const [c, s, l] = await Promise.all([
+    const [c, s, l, p] = await Promise.all([
       supabase!.from('classes').select('id, name, level_order, section').order('level_order'),
       supabase!.from('subjects').select('id, name').order('name'),
       supabase!.from('class_subjects').select('class_id, subject_id'),
+      fetchAll((from, to) => supabase!.from('students').select('id, full_name, class_id, gender, admission_no').eq('status', 'active').order('full_name').range(from, to)).catch(() => []),
     ])
+    setPupils(p as Pupil[])
     setClasses((c.data as Cls[]) ?? [])
     setSubjects((s.data as Subject[]) ?? [])
     setLinks(new Set(((l.data as { class_id: string; subject_id: string }[]) ?? []).map((x) => `${x.class_id}|${x.subject_id}`)))
@@ -171,13 +178,30 @@ export default function Classes() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium">{c.name}</p>
-                  <p className="text-sm text-slate-600">{SECTION_LABELS[c.section]} · {count(c)} subjects</p>
+                  <p className="text-sm text-slate-600">{SECTION_LABELS[c.section]} · {count(c)} subjects · {pupils.filter((x) => x.class_id === c.id).length} students</p>
                 </div>
                 <div className="flex gap-2 text-sm">
                   <button onClick={() => { setEditing({ id: c.id, name: c.name, section: c.section }); setMsg(null) }} className="rounded-lg border border-slate-300 px-3 py-2">Edit</button>
+                  <button onClick={() => setShowPupils(showPupils === c.id ? null : c.id)} aria-expanded={showPupils === c.id} className="rounded-lg border border-slate-300 px-3 py-2">{showPupils === c.id ? 'Hide students' : 'Students'}</button>
                   <button onClick={() => setOpen(open === c.id ? null : c.id)} className="rounded-lg border border-slate-300 px-3 py-2">{open === c.id ? 'Close' : 'Subjects'}</button>
                   <button onClick={() => remove(c)} className="rounded-lg border border-red-300 px-3 py-2 text-red-700">Delete</button>
                 </div>
+              </div>
+            )}
+            {showPupils === c.id && (
+              <div className="mt-3 border-t border-slate-200 pt-3">
+                {pupils.filter((x) => x.class_id === c.id).length === 0 ? <p className="text-sm text-slate-600">No students in this class yet.</p> : (
+                  <ol className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    {pupils.filter((x) => x.class_id === c.id).map((x, i) => (
+                      <li key={x.id} className="flex items-baseline gap-2">
+                        <span className="w-6 shrink-0 text-right text-xs text-slate-500">{i + 1}</span>
+                        <Link to={`/students/${x.id}`} className="font-medium text-slate-900 hover:underline">{x.full_name}</Link>
+                        <span className="text-xs text-slate-500">{x.gender === 'male' ? 'M' : x.gender === 'female' ? 'F' : ''}</span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+                <Link to={`/students/sheet?class=${c.id}`} className="mt-3 inline-block rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">Open in the class sheet (edit details)</Link>
               </div>
             )}
             {open === c.id && (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CalendarCheck, FileSpreadsheet, ListChecks, Percent, UserPlus, Users } from 'lucide-react'
 import { ActionGrid, ErrorNote, PageHeader, Panel, Stat, StatGrid, type Action } from '../components/ui'
 import { useAuth } from '../features/auth/AuthProvider'
@@ -36,6 +37,7 @@ export default function StudentsHub() {
   }, [state.status, currentTerm])
 
   const actions: (Action & { admin?: boolean })[] = [
+    { to: '/students/sheet', label: 'Class sheet', hint: 'Every student by class, edit in place', icon: FileSpreadsheet },
     { to: '/students', label: 'Student list', hint: 'Search, view and edit records', icon: ListChecks },
     { to: '/attendance', label: 'Weekly attendance', hint: 'Record days absent', icon: CalendarCheck },
     { to: '/attendance/summary', label: 'Attendance summary', hint: 'Rates by class and student', icon: Percent },
@@ -64,7 +66,7 @@ export default function StudentsHub() {
             {!stats && <tr><td colSpan={6} className="px-5 py-4 font-medium text-slate-500">Loading…</td></tr>}
             {stats?.classes.map((c) => (
               <tr key={c.id}>
-                <td className="px-5 py-3 font-bold text-slate-900">{c.name}</td>
+                <td className="px-5 py-3 font-bold text-slate-900"><Link to={`/students/sheet?class=${c.id}`} className="hover:underline">{c.name}</Link></td>
                 <td className="px-3 py-3 text-right font-bold tabular-nums">{c.total}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-slate-600">{c.boys}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-slate-600">{c.girls}</td>
