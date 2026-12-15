@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupByClass, matchesSheetSearch, parseCell, sheetTotals, type SheetRow } from './class-sheet'
+import { formatDob, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
 
 const row = (o: Partial<SheetRow>): SheetRow => ({ id: 'x', admission_no: 'A1', full_name: 'Ama', class_id: 'c1', gender: null, date_of_birth: null, locality: null, guardian_name: null, guardian_phone: null, fee_status: 'full', owed: 0, paid: 0, balance: 0, ...o })
 
@@ -25,6 +25,29 @@ describe('parseCell', () => {
     expect(parseCell('admission_no', ' alm-2026-001 ')).toEqual({ ok: true, value: 'ALM-2026-001' })
     expect(parseCell('admission_no', '').ok).toBe(false)
     expect(parseCell('class_id', '').ok).toBe(false)
+  })
+})
+
+describe('dates, gender and paste', () => {
+  it('reads dates the way they are typed in Excel', () => {
+    for (const v of ['25/03/2018', '25-3-2018', '25.03.2018', '2018-03-25']) expect(parseDateInput(v)).toEqual({ ok: true, value: '2018-03-25' })
+    expect(parseDateInput('')).toEqual({ ok: true, value: null })
+    expect(parseDateInput('31/02/2018').ok).toBe(false)
+    expect(parseDateInput('25/03/18').ok).toBe(false)
+    expect(parseCell('date_of_birth', '25/03/2018', '2026-12-15')).toEqual({ ok: true, value: '2018-03-25' })
+    expect(parseCell('date_of_birth', '25/03/2030', '2026-12-15').ok).toBe(false)
+    expect(formatDob('2018-03-25')).toBe('25/03/2018')
+    expect(formatDob(null)).toBe('')
+  })
+  it('accepts M, F, boy, girl for gender', () => {
+    expect(parseCell('gender', 'M')).toEqual({ ok: true, value: 'male' })
+    expect(parseCell('gender', ' Female ')).toEqual({ ok: true, value: 'female' })
+    expect(parseCell('gender', 'x').ok).toBe(false)
+  })
+  it('splits pasted Excel cells and leaves a single value alone', () => {
+    expect(parsePasted('Ama\tF\n\nKofi\tM\n')).toEqual([['Ama', 'F'], [''], ['Kofi', 'M']])
+    expect(parsePasted('Nabango')).toBeNull()
+    expect(parsePasted('a\nb')).toEqual([['a'], ['b']])
   })
 })
 
