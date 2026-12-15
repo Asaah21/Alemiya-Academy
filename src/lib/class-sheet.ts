@@ -17,11 +17,32 @@ const optionalText = (raw: string, what: string, max = 80): Checked<string | nul
   return v.length > max ? { ok: false, error: `The ${what} is too long.` } : { ok: true, value: v }
 }
 
+/** A date typed like Excel: 25/03/2018, 25-3-2018, 25.03.2018 or 2018-03-25. Always a 4-digit year. Blank is allowed. */
+export function parseDateInput(raw: string): Checked<string | null> {
+  const v = raw.trim()
+  if (!v) return { ok: true, value: null }
+  let y: string, m: string, d: string
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v)
+  const dmy = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(v)
+  if (iso) [, y, m, d] = iso
+  else if (dmy) [, d, m, y] = dmy
+  else return { ok: false, error: 'Type the date like 25/03/2018 (day/month/year, 4-digit year).' }
+  const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)))
+  if (dt.getUTCFullYear() !== Number(y) || dt.getUTCMonth() !== Number(m) - 1 || dt.getUTCDate() !== Number(d)) return { ok: false, error: `${v} is not a real date.` }
+  return { ok: true, value: `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}` }
+}
+
+/** 2018-03-25 shown the way it is written in Ghana: 25/03/2018. */
+export const formatDob = (iso: string | null): string => (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
+
 /** Turns what was typed into a cell into the value to save (or a plain-words error). Blank optional cells become null. */
 export function parseCell(field: SheetField, raw: string, today?: string): Checked<string | null> {
   switch (field) {
     case 'full_name': return checkName(raw, 'student’s name')
-    case 'date_of_birth': return checkBirthDate(raw, today)
+    case 'date_of_birth': {
+      const d = parseDateInput(raw)
+      return d.ok ? checkBirthDate(d.value ?? '', today) : d
+    }
     case 'guardian_phone': return checkOptionalPhone(raw, 'guardian’s phone number')
     case 'guardian_name': return optionalText(raw, 'guardian’s name')
     case 'locality': return optionalText(raw, 'locality')
@@ -30,7 +51,13 @@ export function parseCell(field: SheetField, raw: string, today?: string): Check
       if (!v) return { ok: false, error: 'The admission number cannot be blank.' }
       return v.length > 30 ? { ok: false, error: 'The admission number is too long.' } : { ok: true, value: v }
     }
-    case 'gender': return raw === 'male' || raw === 'female' ? { ok: true, value: raw } : raw === '' ? { ok: true, value: null } : { ok: false, error: 'Choose Male or Female.' }
+    case 'gender': {
+      const g = raw.trim().toLowerCase()
+      if (g === '') return { ok: true, value: null }
+      if (g === 'male' || g === 'm' || g === 'boy') return { ok: true, value: 'male' }
+      if (g === 'female' || g === 'f' || g === 'girl') return { ok: true, value: 'female' }
+      return { ok: false, error: 'Gender must be Male or Female (M or F).' }
+    }
     case 'fee_status': return ['full', 'half', 'scholar'].includes(raw) ? { ok: true, value: raw } : { ok: false, error: 'Choose a fee status.' }
     case 'class_id': return raw ? { ok: true, value: raw } : { ok: false, error: 'Choose a class.' }
   }
@@ -64,4 +91,14 @@ export function matchesSheetSearch(r: SheetRow, q: string): boolean {
   const s = q.trim().toLowerCase()
   if (!s) return true
   return [r.full_name, r.admission_no, r.locality, r.guardian_name, r.guardian_phone].some((v) => (v ?? '').toLowerCase().includes(s))
+}
+
+/** The columns that can be pasted into, left to right, exactly as they appear on the sheet. */
+export const PASTE_FIELDS: SheetField[] = ['full_name', 'gender', 'date_of_birth', 'locality', 'guardian_name', 'guardian_phone']
+
+/** Splits text copied from Excel into rows and cells. Returns null for a single plain value (let the cell paste normally). */
+export function parsePasted(text: string): string[][] | null {
+  const t = text.replace(/\r\n/g, '\n').replace(/\n$/, '')
+  if (!t.includes('\n') && !t.includes('\t')) return null
+  return t.split('\n').map((line) => line.split('\t').map((c) => c.trim()))
 }
