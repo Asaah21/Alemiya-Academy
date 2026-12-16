@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMoney, itemsToCopy, owedFor, parseAmount, planStandardFees, totalFees, validateFeeItem } from './fees'
+import { checkStudentFee, formatMoney, itemsToCopy, owedFor, parseAmount, planStandardFees, totalFees, validateFeeItem } from './fees'
 
 describe('parseAmount', () => {
   it('reads plain, comma and cedi-sign amounts', () => {
@@ -67,5 +67,21 @@ describe('planStandardFees (GH 355 pre-school, GH 345 primary)', () => {
     const p = planStandardFees(classes, [{ id: 't1', status: 'closed' }, { id: 't2', status: 'open' }], [], amounts)
     expect(p.skippedClosed).toBe(1)
     expect(p.inserts.every((i) => i.term_id === 't2')).toBe(true)
+  })
+})
+
+describe('checkStudentFee', () => {
+  it('accepts an amount, and blank means the normal fee', () => {
+    expect(checkStudentFee('355')).toEqual({ ok: true, amount: 355 })
+    expect(checkStudentFee('GH₵ 1,200.50')).toEqual({ ok: true, amount: 1200.5 })
+    expect(checkStudentFee('0')).toEqual({ ok: true, amount: 0 })
+    expect(checkStudentFee('  ')).toEqual({ ok: true, amount: null })
+  })
+  it('refuses what is not an amount, in plain words', () => {
+    for (const bad of ['abc', '-5', '12.345', '2000000']) {
+      const r = checkStudentFee(bad)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.error).toMatch(/cedis/)
+    }
   })
 })

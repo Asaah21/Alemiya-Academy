@@ -8,6 +8,7 @@ export type SheetRow = {
   gender: string | null; date_of_birth: string | null; locality: string | null
   guardian_name: string | null; guardian_phone: string | null; fee_status: string
   owed: number; paid: number; balance: number
+  custom?: boolean // a fee typed for this student for this term, instead of the normal fee
 }
 export type SheetField = 'full_name' | 'gender' | 'date_of_birth' | 'locality' | 'guardian_name' | 'guardian_phone' | 'admission_no' | 'class_id' | 'fee_status'
 
