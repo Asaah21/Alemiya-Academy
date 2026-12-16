@@ -8,7 +8,7 @@ import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
 import { asShow, buildRemoval, buildRestore, countShows, formatDob, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
-import { formatMoney } from '../lib/fees'
+import { checkStudentFee, formatMoney } from '../lib/fees'
 import { supabase } from '../lib/supabase'
 
 // A spreadsheet-style grid. Every editable cell is a real input with a visible border; the keyboard works like Excel:
@@ -112,17 +112,19 @@ export default function ClassSheet() {
 
   const load = useCallback(async () => {
     try {
-      const [stu, cls, bal] = await Promise.all([
+      const [stu, cls, bal, own] = await Promise.all([
         fetchAll((from, to) => supabase!.from('students').select('id, admission_no, full_name, class_id, gender, date_of_birth, locality, guardian_name, guardian_phone, fee_status').match(status === 'all' ? {} : { status }).order('full_name').range(from, to)),
         supabase!.from('classes').select('id, name').order('level_order'),
         currentTerm ? supabase!.rpc('fee_balances', { p_term: currentTerm.id, p_class: null }) : Promise.resolve({ data: [], error: null }),
+        currentTerm ? supabase!.from('student_term_fees').select('student_id').eq('term_id', currentTerm.id) : Promise.resolve({ data: [], error: null }),
       ])
-      if (cls.error || bal.error) throw new Error('load')
+      if (cls.error || bal.error || own.error) throw new Error('load')
+      const custom = new Set(((own.data ?? []) as { student_id: string }[]).map((x) => x.student_id))
       const by = new Map(((bal.data ?? []) as Record<string, unknown>[]).map((b) => [String(b.student_id), b]))
       setClasses(cls.data ?? [])
       setRows((stu as Omit<SheetRow, 'owed' | 'paid' | 'balance'>[]).map((s) => {
         const b = by.get(s.id)
-        return { ...s, fee_status: s.fee_status ?? 'full', owed: Number(b?.owed ?? 0), paid: Number(b?.paid ?? 0), balance: Number(b?.balance ?? 0) }
+        return { ...s, fee_status: s.fee_status ?? 'full', owed: Number(b?.owed ?? 0), paid: Number(b?.paid ?? 0), balance: Number(b?.balance ?? 0), custom: custom.has(s.id) }
       }))
       if (status !== 'active') {
         const mv = await supabase!.from('student_movements').select('student_id, movement, moved_on, reason').in('movement', ['withdrawn', 'transfer_out', 'graduated']).order('created_at')
@@ -166,6 +168,20 @@ export default function ClassSheet() {
     setMsg(err ? { ok: false, text: `${r.full_name}: ${err}` } : { ok: true, text: `${r.full_name} saved.` })
     if (!err && (field === 'fee_status' || field === 'class_id')) load() // fees follow the fee status and the class
     return !err
+  }
+
+  // Saves the fee typed for one student for the current term. Blank goes back to the normal class fee.
+  async function saveFee(r: SheetRow, raw: string): Promise<boolean> {
+    if (!currentTerm) { setMsg({ ok: false, text: 'There is no current term, so a term fee cannot be set. Set the term first (Set up).' }); return false }
+    const c = checkStudentFee(raw)
+    if (!c.ok) { setMsg({ ok: false, text: `${r.full_name}: ${c.error}` }); return false }
+    const { error: e } = c.amount === null
+      ? await supabase!.from('student_term_fees').delete().eq('student_id', r.id).eq('term_id', currentTerm.id)
+      : await supabase!.from('student_term_fees').upsert({ student_id: r.id, term_id: currentTerm.id, amount: c.amount }, { onConflict: 'student_id,term_id' })
+    if (e) { setMsg({ ok: false, text: `${r.full_name}: ${friendlyError(e, 'the fee could not be saved.')}` }); return false }
+    setMsg({ ok: true, text: c.amount === null ? `${r.full_name} is back on the normal fee for ${currentTerm.name}.` : `${r.full_name}'s fee for ${currentTerm.name} is now ${formatMoney(c.amount)}.` })
+    await load()
+    return true
   }
 
   // Cells copied from Excel (one or many rows and columns) fill the sheet from the clicked cell, going down and to the right.
@@ -252,7 +268,7 @@ export default function ClassSheet() {
               <th className={`${th} min-w-[8rem]`}>Phone</th>
               <th className={`${th} min-w-[7rem]`}>Class</th>
               <th className={`${th} min-w-[9rem]`}>Fee status</th>
-              <th className={`${th} text-right`}>Term fees</th>
+              <th className={`${th} min-w-[7.5rem] text-right`}>Term fees</th>
               <th className={`${th} text-right`}>Paid</th>
               <th className={`${th} text-right`}>Balance</th>
               <th className={`${th} min-w-[8rem]`}>Admission no.</th>
@@ -301,7 +317,9 @@ export default function ClassSheet() {
                           <option value="full">Full</option><option value="half">Partial scholar</option><option value="scholar">Scholar</option>
                         </select>
                       </td>
-                      <td className={tdNum}>{formatMoney(r.owed)}</td>
+                      <td className={`${td} ${r.custom ? 'bg-sky-50' : ''}`} title={r.custom ? 'A fee set for this student for this term. Clear the box to go back to the normal fee.' : 'The normal fee for this class and fee status. Type an amount to change it for this student, this term only.'}>
+                        <TextCell r={ri} c={9} label={`Term fees of ${r.full_name}`} value={r.owed.toFixed(2)} disabled={!isAdmin || !currentTerm} onCommit={(v) => saveFee(r, v)} onPaste={() => {}} onMove={move(ri, 9)} />
+                      </td>
                       <td className={tdNum}>{formatMoney(r.paid)}</td>
                       <td className={`${tdNum} font-bold`}>
                         <Link to={`/fees?student=${r.id}`} title="Open this student's fees and receipts" className={`block py-2 hover:underline ${r.balance > 0.004 ? 'text-red-700' : 'text-green-800'}`}>{formatMoney(r.balance)}</Link>
@@ -332,7 +350,7 @@ export default function ClassSheet() {
       {dialog && <ChangeDialog row={dialog} removing={isActive} className={names.get(dialog.class_id ?? '') ?? ''} onCancel={() => setDialog(null)} onConfirm={(f) => confirmChange(dialog, f)} />}
       <p className="text-sm text-slate-600">
         <strong>Balance</strong> opens that student's fees and receipts, <strong>Open</strong> opens the full student record. To add a student use <Link to="/students/new" className="font-bold underline">Add student</Link>.
-        Amber gender cells are not entered yet. Dates are typed day/month/year, for example 25/03/2018.
+        <strong>Term fees</strong> is editable: type an amount to change that one student's fee for this term, or clear the box to go back to the normal fee (blue cells have a changed fee). Amber gender cells are not entered yet. Dates are typed day/month/year, for example 25/03/2018.
       </p>
     </div>
   )

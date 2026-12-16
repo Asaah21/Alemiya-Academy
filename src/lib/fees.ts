@@ -12,6 +12,15 @@ export function parseAmount(text: string): number | null {
   return n > MAX_AMOUNT ? null : n
 }
 
+// A fee typed for one student in the Students sheet. Blank means "go back to the normal fee".
+export type StudentFeeCheck = { ok: true; amount: number | null } | { ok: false; error: string }
+export function checkStudentFee(text: string): StudentFeeCheck {
+  if (text.trim() === '') return { ok: true, amount: null }
+  const n = parseAmount(text)
+  if (n === null) return { ok: false, error: 'type the fee in cedis, for example 355 or 355.50 (not more than 1,000,000).' }
+  return { ok: true, amount: n }
+}
+
 export function formatMoney(n: number): string {
   return `GH₵ ${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
