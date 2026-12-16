@@ -6,7 +6,7 @@ import { formatDate } from '../lib/terms'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
-import { asShow, buildRemoval, buildRestore, countShows, formatDob, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
+import { asShow, buildRemoval, buildRestore, countShows, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
 import { checkStudentFee, formatMoney } from '../lib/fees'
 import { supabase } from '../lib/supabase'
@@ -51,6 +51,33 @@ function TextCell({ r, c, value, label, disabled, type = 'text', onCommit, onPas
         else if (e.key === 'Escape') { setDraft(last.current); setFailed(false) }
       }}
       className={`${cellBox} ${failed ? 'bg-red-100' : ''}`} />
+  )
+}
+
+// Date of birth: a real date picker (a calendar on phones and computers), saved as soon as a full date is chosen.
+// Dates copied from Excel can still be pasted in. Clearing the date leaves it blank.
+function DateCell({ r, c, value, label, disabled, onCommit, onPaste, onMove }: {
+  r: number; c: number; value: string; label: string; disabled: boolean
+  onCommit: (iso: string) => Promise<boolean>; onPaste: (e: React.ClipboardEvent<HTMLInputElement>) => void; onMove: (dr: number, dc: number) => void
+}) {
+  const [draft, setDraft] = useState(value)
+  const [failed, setFailed] = useState(false)
+  const last = useRef(value)
+  useEffect(() => { setDraft(value); last.current = value }, [value])
+  async function change(v: string) {
+    setDraft(v)
+    if (v === last.current) return
+    const ok = await onCommit(v)
+    setFailed(!ok)
+    if (ok) last.current = v
+    else setDraft(last.current)
+  }
+  const today = new Date().toISOString().slice(0, 10)
+  return (
+    <input data-cell={`${r},${c}`} type="date" aria-label={label} value={draft} disabled={disabled} min="1990-01-01" max={today}
+      onChange={(e) => change(e.target.value)} onPaste={onPaste}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onMove(e.shiftKey ? -1 : 1, 0) } }}
+      className={`${cellBox} ${failed ? 'bg-red-100' : ''} ${!draft ? 'bg-amber-50' : ''}`} />
   )
 }
 
@@ -227,7 +254,7 @@ export default function ClassSheet() {
 
   return (
     <div className="flex flex-col gap-3">
-      <PageHeader title="Students" subtitle={isAdmin ? 'Like Excel: click a cell and type. Enter or the arrows move between rows, Tab moves across. You can paste cells copied from Excel. Everything saves as you go.' : 'Every student, class by class. Only the Admin can edit this sheet.'} />
+      <PageHeader title="Students" subtitle={isAdmin ? 'Like Excel: click a cell and type (dates of birth open a calendar). Enter or the arrows move between rows, Tab moves across. You can paste cells copied from Excel. Everything saves as you go.' : 'Every student, class by class. Only the Admin can edit this sheet.'} />
       <ErrorNote show={error} />
       {msg && <p className={`sticky top-2 z-30 rounded-xl p-3 text-sm shadow ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`} role="status">{msg.text}</p>}
       <div className="flex flex-wrap gap-2">
@@ -302,7 +329,7 @@ export default function ClassSheet() {
                           <option value="">–</option><option value="male">Male</option><option value="female">Female</option>
                         </select>
                       </td>
-                      <td className={td}><TextCell r={ri} c={2} label={`Date of birth of ${r.full_name}`} value={formatDob(r.date_of_birth)} disabled={!isAdmin} onCommit={(v) => save(r, 'date_of_birth', v)} onPaste={(e) => paste(e, ri, 2)} onMove={move(ri, 2)} /></td>
+                      <td className={td}><DateCell r={ri} c={2} label={`Date of birth of ${r.full_name}`} value={r.date_of_birth ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'date_of_birth', v)} onPaste={(e) => paste(e, ri, 2)} onMove={move(ri, 2)} /></td>
                       <td className={td}><TextCell r={ri} c={3} label={`Locality of ${r.full_name}`} value={r.locality ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'locality', v)} onPaste={(e) => paste(e, ri, 3)} onMove={move(ri, 3)} /></td>
                       <td className={td}><TextCell r={ri} c={4} label={`Guardian of ${r.full_name}`} value={r.guardian_name ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'guardian_name', v)} onPaste={(e) => paste(e, ri, 4)} onMove={move(ri, 4)} /></td>
                       <td className={td}><TextCell r={ri} c={5} type="tel" label={`Phone of ${r.full_name}`} value={r.guardian_phone ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'guardian_phone', v)} onPaste={(e) => paste(e, ri, 5)} onMove={move(ri, 5)} /></td>
@@ -350,7 +377,7 @@ export default function ClassSheet() {
       {dialog && <ChangeDialog row={dialog} removing={isActive} className={names.get(dialog.class_id ?? '') ?? ''} onCancel={() => setDialog(null)} onConfirm={(f) => confirmChange(dialog, f)} />}
       <p className="text-sm text-slate-600">
         <strong>Balance</strong> opens that student's fees and receipts, <strong>Open</strong> opens the full student record. To add a student use <Link to="/students/new" className="font-bold underline">Add student</Link>.
-        <strong>Term fees</strong> is editable: type an amount to change that one student's fee for this term, or clear the box to go back to the normal fee (blue cells have a changed fee). Amber gender cells are not entered yet. Dates are typed day/month/year, for example 25/03/2018.
+        <strong>Term fees</strong> is editable: type an amount to change that one student's fee for this term, or clear the box to go back to the normal fee (blue cells have a changed fee). Amber gender and date-of-birth cells are not entered yet. Click a date of birth to pick it from the calendar.
       </p>
     </div>
   )
