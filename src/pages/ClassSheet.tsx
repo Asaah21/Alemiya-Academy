@@ -8,7 +8,7 @@ import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
 import { asShow, buildRemoval, buildRestore, countShows, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
-import { checkStudentFee, formatMoney } from '../lib/fees'
+import { checkStudentFee, formatMoney, parseAmount } from '../lib/fees'
 import { supabase } from '../lib/supabase'
 
 // A spreadsheet-style grid. Every editable cell is a real input with a visible border; the keyboard works like Excel:
@@ -211,6 +211,22 @@ export default function ClassSheet() {
     return true
   }
 
+  // The Admin types the total paid for this term. The difference becomes a normal receipt, or older receipts are
+  // corrected, so there is always a record. Staff cannot change it.
+  async function savePaid(r: SheetRow, raw: string): Promise<boolean> {
+    if (!currentTerm) { setMsg({ ok: false, text: 'There is no current term, so a payment cannot be changed. Set the term first (Set up).' }); return false }
+    const text = raw.trim() === '' ? '0' : raw
+    const n = parseAmount(text)
+    if (n === null) { setMsg({ ok: false, text: `${r.full_name}: type the amount paid in cedis, for example 150 or 150.50.` }); return false }
+    if (n < r.paid - 0.004 && !window.confirm(`${r.full_name}: this lowers the amount paid from ${formatMoney(r.paid)} to ${formatMoney(n)}. The latest receipts are voided or corrected and the old amounts stay in the history. Continue?`)) return false
+    if (n > r.owed + 0.004 && !window.confirm(`${formatMoney(n)} is more than the term fees of ${formatMoney(r.owed)}. Save it anyway?`)) return false
+    const { error: e } = await supabase!.rpc('set_term_paid', { p_student: r.id, p_term: currentTerm.id, p_total: n })
+    if (e) { setMsg({ ok: false, text: `${r.full_name}: ${friendlyError(e, 'the payment could not be saved.')}` }); return false }
+    setMsg({ ok: true, text: `${r.full_name}: paid is now ${formatMoney(n)} for ${currentTerm.name}.` })
+    await load()
+    return true
+  }
+
   // Cells copied from Excel (one or many rows and columns) fill the sheet from the clicked cell, going down and to the right.
   async function paste(e: React.ClipboardEvent<HTMLInputElement>, r: number, c: number) {
     const cells = parsePasted(e.clipboardData.getData('text'))
@@ -289,14 +305,14 @@ export default function ClassSheet() {
               <th className={`${th} left-0 z-30 w-10`}>#</th>
               <th className={`${th} left-10 z-30 min-w-[13rem]`}>Full name</th>
               <th className={`${th} min-w-[6rem]`}>Gender</th>
-              <th className={`${th} min-w-[7.5rem]`}>Date of birth</th>
+              <th className={`${th} min-w-[10rem]`}>Date of birth</th>
               <th className={`${th} min-w-[9rem]`}>Locality</th>
               <th className={`${th} min-w-[10rem]`}>Guardian</th>
               <th className={`${th} min-w-[8rem]`}>Phone</th>
               <th className={`${th} min-w-[7rem]`}>Class</th>
               <th className={`${th} min-w-[9rem]`}>Fee status</th>
               <th className={`${th} min-w-[7.5rem] text-right`}>Term fees</th>
-              <th className={`${th} text-right`}>Paid</th>
+              <th className={`${th} min-w-[7.5rem] text-right`}>Paid</th>
               <th className={`${th} text-right`}>Balance</th>
               <th className={`${th} min-w-[8rem]`}>Admission no.</th>
               {!isActive && <th className={`${th} min-w-[7rem]`}>Left on</th>}
@@ -347,7 +363,9 @@ export default function ClassSheet() {
                       <td className={`${td} ${r.custom ? 'bg-sky-50' : ''}`} title={r.custom ? 'A fee set for this student for this term. Clear the box to go back to the normal fee.' : 'The normal fee for this class and fee status. Type an amount to change it for this student, this term only.'}>
                         <TextCell r={ri} c={9} label={`Term fees of ${r.full_name}`} value={r.owed.toFixed(2)} disabled={!isAdmin || !currentTerm} onCommit={(v) => saveFee(r, v)} onPaste={() => {}} onMove={move(ri, 9)} />
                       </td>
-                      <td className={tdNum}>{formatMoney(r.paid)}</td>
+                      <td className={td}>
+                        <TextCell r={ri} c={10} label={`Paid by ${r.full_name}`} value={r.paid.toFixed(2)} disabled={!isAdmin || !currentTerm} onCommit={(v) => savePaid(r, v)} onPaste={() => {}} onMove={move(ri, 10)} />
+                      </td>
                       <td className={`${tdNum} font-bold`}>
                         <Link to={`/fees?student=${r.id}`} title="Open this student's fees and receipts" className={`block py-2 hover:underline ${r.balance > 0.004 ? 'text-red-700' : 'text-green-800'}`}>{formatMoney(r.balance)}</Link>
                       </td>
@@ -377,7 +395,7 @@ export default function ClassSheet() {
       {dialog && <ChangeDialog row={dialog} removing={isActive} className={names.get(dialog.class_id ?? '') ?? ''} onCancel={() => setDialog(null)} onConfirm={(f) => confirmChange(dialog, f)} />}
       <p className="text-sm text-slate-600">
         <strong>Balance</strong> opens that student's fees and receipts, <strong>Open</strong> opens the full student record. To add a student use <Link to="/students/new" className="font-bold underline">Add student</Link>.
-        <strong>Term fees</strong> is editable: type an amount to change that one student's fee for this term, or clear the box to go back to the normal fee (blue cells have a changed fee). Amber gender and date-of-birth cells are not entered yet. Click a date of birth to pick it from the calendar.
+        <strong>Term fees</strong> are set automatically by class (pre-school and primary amounts are in School details). You can type a different amount for one student, or clear the box to go back to the normal fee (blue cells have a changed fee). <strong>Paid</strong> is editable too: type the total paid this term and the balance updates; the change is recorded as a receipt. Amber gender and date-of-birth cells are not entered yet. Click a date of birth to pick it from the calendar.
       </p>
     </div>
   )

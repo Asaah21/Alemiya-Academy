@@ -50,9 +50,9 @@ describe('fee_balances', () => {
     expect(Number((await balances(id.t2, id.c3))[1].arrears)).toBe(-80)
   })
 
-  it('shows a class with no fees as owing nothing, leaves out students who left, and covers all classes when none is chosen', async () => {
+  it('gives a class with no fee lines the standard fee, leaves out students who left, and covers all classes when none is chosen', async () => {
     const all = await balances(id.t2)
     expect(all.map((x) => x.full_name)).toEqual(['Ama', 'Kofi', 'Yaw'])
-    expect(Number(all[2].owed)).toBe(0)
+    expect(Number(all[2].owed)).toBe(345) // Basic 4 has no fee lines: standard primary fee
   })
 })

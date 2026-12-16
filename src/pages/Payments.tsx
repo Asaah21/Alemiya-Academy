@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthProvider'
 import Receipt, { type ReceiptData } from '../features/fees/Receipt'
 import { useSchool } from '../features/school/SchoolProvider'
-import { FEE_STATUS_LABELS, formatMoney, owedFor, totalFees, type FeeStatus } from '../lib/fees'
+import { FEE_STATUS_LABELS, formatMoney, type FeeStatus } from '../lib/fees'
 import { balanceOf, receiptDate, validatePayment, wouldOverpay, type Payment } from '../lib/payments'
 import { filterStudents } from '../lib/students'
 import { supabase } from '../lib/supabase'
@@ -72,13 +72,12 @@ export default function Payments() {
 
   const load = useCallback(async () => {
     if (!student || !termId) return
-    const [fees, own, pays] = await Promise.all([
-      student.class_id ? supabase!.from('fee_items').select('amount').eq('class_id', student.class_id).eq('term_id', termId) : Promise.resolve({ data: [], error: null }),
-      supabase!.from('student_term_fees').select('amount').eq('student_id', student.id).eq('term_id', termId).maybeSingle(),
+    const [fees, pays] = await Promise.all([
+      supabase!.rpc('fee_balances', { p_term: termId, p_class: student.class_id }),
       supabase!.from('payments').select('id, student_id, term_id, amount, paid_on, receipt_no, note, status, received_by, void_reason, collected_by_staff').eq('student_id', student.id).eq('term_id', termId).order('created_at', { ascending: false }),
     ])
-    if (fees.error || own.error || pays.error) return setMsg({ ok: false, text: 'Could not load the fees. Please try again.' })
-    setOwed(own.data ? Number(own.data.amount) : owedFor(totalFees((fees.data ?? []).map((f) => ({ amount: Number(f.amount) }))), student.fee_status, partialScholarFee))
+    if (fees.error || pays.error) return setMsg({ ok: false, text: 'Could not load the fees. Please try again.' })
+    setOwed(Number(((fees.data ?? []) as { student_id: string; owed: number }[]).find((b) => b.student_id === student.id)?.owed ?? 0))
     setPayments(((pays.data ?? []) as Payment[]).map((p) => ({ ...p, amount: Number(p.amount) })))
   }, [student, termId, partialScholarFee])
   useEffect(() => { setReceipt(null); setPayments([]); setOwed(0); load() }, [load])

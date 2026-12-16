@@ -7,9 +7,9 @@ import { supabase } from '../lib/supabase'
 
 type Form = {
   school_name: string; location: string; district: string; region: string; circuit: string
-  next_term_opening_date: string; headteacher_name: string; partial_scholar_fee: string
+  next_term_opening_date: string; headteacher_name: string; partial_scholar_fee: string; fee_preschool: string; fee_primary: string
 }
-const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', headteacher_name: '', partial_scholar_fee: '205' }
+const empty: Form = { school_name: '', location: '', district: '', region: '', circuit: '', next_term_opening_date: '', headteacher_name: '', partial_scholar_fee: '205', fee_preschool: '355', fee_primary: '345' }
 
 export default function SchoolDetails() {
   const { reload, logoUrl } = useSchool()
@@ -28,6 +28,7 @@ export default function SchoolDetails() {
           next_term_opening_date: data.next_term_opening_date ?? '',
           headteacher_name: data.headteacher_name ?? '',
           partial_scholar_fee: String(data.partial_scholar_fee ?? 205),
+          fee_preschool: String(data.fee_preschool ?? 355), fee_primary: String(data.fee_primary ?? 345),
         })
       }
     })
@@ -40,6 +41,8 @@ export default function SchoolDetails() {
     if (!form.school_name.trim()) return setMsg({ ok: false, text: 'Enter the school name.' })
     const partial = Number(form.partial_scholar_fee)
     if (!Number.isFinite(partial) || partial < 0 || partial > 100000) return setMsg({ ok: false, text: 'Enter what a partial scholar pays, for example 205.' })
+    const pre = Number(form.fee_preschool); const pri = Number(form.fee_primary)
+    for (const v of [pre, pri]) if (!Number.isFinite(v) || v < 0 || v > 1000000) return setMsg({ ok: false, text: 'Enter the term fees as amounts in cedis, for example 355 and 345.' })
     const { error } = await supabase!.from('settings').upsert(
       {
         singleton: true,
@@ -49,6 +52,7 @@ export default function SchoolDetails() {
         next_term_opening_date: form.next_term_opening_date || null,
         headteacher_name: form.headteacher_name.trim() || null,
         partial_scholar_fee: partial,
+        fee_preschool: pre, fee_primary: pri,
       },
       { onConflict: 'singleton' },
     )
@@ -123,6 +127,9 @@ export default function SchoolDetails() {
         <label className={label}>District<input value={form.district} onChange={set('district')} className={input} /></label>
         <label className={label}>Region<input value={form.region} onChange={set('region')} className={input} /></label>
         <label className={label}>Circuit<input value={form.circuit} onChange={set('circuit')} className={input} /></label>
+        <label className={label}>Term fees for pre-school: Nursery and KG (GH₵)<input inputMode="decimal" value={form.fee_preschool} onChange={set('fee_preschool')} className={input} /></label>
+        <label className={label}>Term fees for primary: Basic and JHS (GH₵)<input inputMode="decimal" value={form.fee_primary} onChange={set('fee_primary')} className={input} /></label>
+        <p className="text-xs text-slate-500">These are charged automatically for every class and term. A class with its own fee lines on the Fees page uses those instead.</p>
         <label className={label}>What a partial scholar pays each term (GH₵)<input inputMode="decimal" value={form.partial_scholar_fee} onChange={set('partial_scholar_fee')} className={input} /></label>
         <label className={label}>Headteacher's name (printed on pre-school report cards)<input value={form.headteacher_name} onChange={set('headteacher_name')} className={input} /></label>
         <label className={label}>Reopening date after the last term of the year
