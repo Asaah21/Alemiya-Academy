@@ -26,6 +26,11 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
   const [f, setF] = useState({ movement: '', moved_on: today(), reason: '' })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const active = status === 'active'
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
+  const [current, setCurrent] = useState<string>('')
+  const [target, setTarget] = useState('')
+  const [why, setWhy] = useState('')
+  const [moveMsg, setMoveMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const load = useCallback(async () => {
     const { data } = await supabase!
@@ -37,6 +42,30 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
     setRows((data as unknown as Row[]) ?? [])
   }, [studentId])
   useEffect(() => { load() }, [load, status])
+  useEffect(() => {
+    if (!isAdmin || !active) return
+    ;(async () => {
+      const [c, st] = await Promise.all([
+        supabase!.from('classes').select('id, name').order('level_order'),
+        supabase!.from('students').select('class_id').eq('id', studentId).single(),
+      ])
+      setClasses((c.data as { id: string; name: string }[]) ?? [])
+      setCurrent((st.data as { class_id: string | null } | null)?.class_id ?? '')
+    })()
+  }, [isAdmin, active, studentId, rows.length])
+
+  async function moveClass(e: FormEvent) {
+    e.preventDefault()
+    if (!target) return setMoveMsg({ ok: false, text: 'Choose the class to move the student to.' })
+    const to = classes.find((c) => c.id === target)?.name ?? 'the new class'
+    if (!window.confirm(`Move this student to ${to}? This will appear in the student's history.`)) return
+    const { error } = await supabase!.rpc('change_class', { p_student: studentId, p_class: target, p_reason: why })
+    if (error) return setMoveMsg({ ok: false, text: friendlyError(error, 'Could not move the student.') })
+    setTarget(''); setWhy('')
+    setMoveMsg({ ok: true, text: `Moved to ${to}.` })
+    onChanged()
+    load()
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -65,6 +94,20 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
         ))}
         {rows.length === 0 && <li className="text-sm text-slate-600">No movements recorded yet.</li>}
       </ul>
+
+      {isAdmin && active && (
+        <form onSubmit={moveClass} className="flex flex-col gap-3 border-t border-slate-200 pt-3">
+          <h3 className="font-medium">Move to another class</h3>
+          <p className="text-sm text-slate-600">Use this if the student was entered in the wrong class. This term's fees follow the new class.</p>
+          <select value={target} onChange={(e) => setTarget(e.target.value)} className={input} aria-label="New class">
+            <option value="">Choose the new class</option>
+            {classes.filter((c) => c.id !== current).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <input placeholder="Reason (optional)" value={why} onChange={(e) => setWhy(e.target.value)} className={input} />
+          {moveMsg && <p className={`rounded-lg p-3 text-sm ${moveMsg.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{moveMsg.text}</p>}
+          <button className="rounded-lg border border-slate-300 p-3 font-semibold">Move student</button>
+        </form>
+      )}
 
       {isAdmin && (
         <form onSubmit={submit} className="flex flex-col gap-3 border-t border-slate-200 pt-3">

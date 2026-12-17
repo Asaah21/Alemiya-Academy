@@ -28,6 +28,7 @@ export default function StudentForm() {
   const [saved, setSaved] = useState<{ id: string; name: string; admission_no: string; className: string } | null>(null)
   const [version, setVersion] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [origClass, setOrigClass] = useState('')
 
   useEffect(() => {
     supabase!.from('classes').select('id, name').order('level_order').then(({ data }) => setClasses(data ?? []))
@@ -38,6 +39,7 @@ export default function StudentForm() {
           full_name: data.full_name, gender: data.gender ?? '', date_of_birth: data.date_of_birth ?? '', class_id: data.class_id ?? '',
           guardian_name: data.guardian_name ?? '', guardian_phone: data.guardian_phone ?? '', admitted_on: data.admitted_on ?? '', locality: data.locality ?? '',
         })
+        setOrigClass(data.class_id ?? '')
         setFeeStatus((data.fee_status as FeeStatus) ?? 'full')
         setMeta({ admission_no: data.admission_no, status: data.status })
       })
@@ -68,7 +70,15 @@ export default function StudentForm() {
       setSaved({ id: data.id, name: body.full_name, admission_no: data.admission_no, className: classes.find((c) => c.id === form.class_id)?.name ?? '' })
       window.scrollTo({ top: 0 })
     } else {
-      const { data, error } = await supabase!.from('students').update(body).eq('id', id).select('id')
+      // A new class goes through the move, so it is recorded in the history and the fees follow it.
+      if (form.class_id !== origClass) {
+        const { error: moveError } = await supabase!.rpc('change_class', { p_student: id, p_class: form.class_id })
+        if (moveError) { setBusy(false); return setMsg({ ok: false, text: friendlyError(moveError, 'The class could not be changed. Please try again.') }) }
+        setOrigClass(form.class_id)
+      }
+      const { class_id: _class, ...rest } = body
+      void _class
+      const { data, error } = await supabase!.from('students').update(rest).eq('id', id).select('id')
       setBusy(false)
       if (error || !data?.length) return setMsg({ ok: false, text: error ? friendlyError(error, 'The changes could not be saved. Please try again.') : 'The changes were not saved. Only the Admin can change a student.' })
       setMsg({ ok: true, text: 'Changes saved.' })
