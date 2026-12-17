@@ -185,14 +185,16 @@ export default function ClassSheet() {
   async function saveQuiet(r: SheetRow, field: SheetField, raw: string): Promise<string | null> {
     const c = parseCell(field, raw)
     if (!c.ok) return c.error
-    const { error: e } = await supabase!.from('students').update({ [field]: c.value }).eq('id', r.id)
+    const { error: e } = field === 'class_id'
+      ? await supabase!.rpc('change_class', { p_student: r.id, p_class: c.value })
+      : await supabase!.from('students').update({ [field]: c.value }).eq('id', r.id)
     if (e) return e.code === '23505' ? 'another student already has this admission number.' : friendlyError(e, 'could not be saved.')
     setRows((all) => all.map((x) => (x.id === r.id ? { ...x, [field]: c.value } : x)))
     return null
   }
   async function save(r: SheetRow, field: SheetField, raw: string): Promise<boolean> {
     const err = await saveQuiet(r, field, raw)
-    setMsg(err ? { ok: false, text: `${r.full_name}: ${err}` } : { ok: true, text: `${r.full_name} saved.` })
+    setMsg(err ? { ok: false, text: `${r.full_name}: ${err}` } : null)
     if (!err && (field === 'fee_status' || field === 'class_id')) load() // fees follow the fee status and the class
     return !err
   }
@@ -206,7 +208,7 @@ export default function ClassSheet() {
       ? await supabase!.from('student_term_fees').delete().eq('student_id', r.id).eq('term_id', currentTerm.id)
       : await supabase!.from('student_term_fees').upsert({ student_id: r.id, term_id: currentTerm.id, amount: c.amount }, { onConflict: 'student_id,term_id' })
     if (e) { setMsg({ ok: false, text: `${r.full_name}: ${friendlyError(e, 'the fee could not be saved.')}` }); return false }
-    setMsg({ ok: true, text: c.amount === null ? `${r.full_name} is back on the normal fee for ${currentTerm.name}.` : `${r.full_name}'s fee for ${currentTerm.name} is now ${formatMoney(c.amount)}.` })
+    setMsg(null)
     await load()
     return true
   }
@@ -222,7 +224,7 @@ export default function ClassSheet() {
     if (n > r.owed + 0.004 && !window.confirm(`${formatMoney(n)} is more than the term fees of ${formatMoney(r.owed)}. Save it anyway?`)) return false
     const { error: e } = await supabase!.rpc('set_term_paid', { p_student: r.id, p_term: currentTerm.id, p_total: n })
     if (e) { setMsg({ ok: false, text: `${r.full_name}: ${friendlyError(e, 'the payment could not be saved.')}` }); return false }
-    setMsg({ ok: true, text: `${r.full_name}: paid is now ${formatMoney(n)} for ${currentTerm.name}.` })
+    setMsg(null)
     await load()
     return true
   }
@@ -245,7 +247,7 @@ export default function ClassSheet() {
       if (err) problems.push(`${j.row.full_name}: ${err}`)
       else done++
     }
-    setMsg(problems.length ? { ok: false, text: `${done} cells pasted, ${problems.length} refused. First problem: ${problems[0]}` } : { ok: true, text: `${done} cells pasted and saved.` })
+    setMsg(problems.length ? { ok: false, text: `${done} cells pasted, ${problems.length} refused. First problem: ${problems[0]}` } : null)
   }
 
   const isActive = status === 'active'
