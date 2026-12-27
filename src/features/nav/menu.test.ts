@@ -14,7 +14,8 @@ describe('menu', () => {
   it('hides Admin-only links inside a section from Staff', () => {
     const fees = findSection('fees')!
     expect(linksFor(fees, 'staff').map((l) => l.path)).toEqual(['/fees', '/fees/balances'])
-    expect(linksFor(fees, 'admin').map((l) => l.path)).toContain('/fees/cash')
+    expect(linksFor(fees, 'admin').map((l) => l.path)).toContain('/fees/report')
+    expect(sectionIdFor('/fees/cash')).toBe('fees') // still reachable from the Collected today tile, and the Fees menu stays lit
   })
   it('never lists the same page under two sections', () => {
     const paths = GROUPS.flatMap((g) => g.sections.flatMap((s) => s.links.map((l) => l.path)))
