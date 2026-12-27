@@ -15,14 +15,12 @@ export const GROUPS: Group[] = [
     title: 'Academics',
     sections: [
       {
-        icon: Users, id: 'students', label: 'Students', path: '/hub/students', roles: both, hint: 'List, add, attendance',
+        icon: Users, id: 'students', label: 'Students', path: '/hub/students', roles: both, hint: 'Student sheet, add, attendance',
         links: [
           { label: 'Add a new student', path: '/students/new', roles: both },
-          { label: 'Student list', path: '/students', roles: both },
           { label: 'Data check', path: '/students/check', roles: admin },
           { label: 'Import students from Excel', path: '/students/import', roles: admin },
-          { label: 'Weekly attendance', path: '/attendance', roles: both },
-          { label: 'Attendance summary', path: '/attendance/summary', roles: both },
+          { label: 'Attendance', path: '/attendance', roles: both },
         ],
       },
       {
@@ -78,5 +76,6 @@ export function sectionIdFor(pathname: string): string | null {
     if (s.links.some((l) => pathname === l.path || pathname.startsWith(l.path + '/'))) return s.id
   }
   if (pathname.startsWith('/setup')) return 'setup'
+  if (pathname === '/students') return 'students' // the student sheet itself
   return null
 }
