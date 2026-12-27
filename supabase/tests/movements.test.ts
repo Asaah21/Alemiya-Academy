@@ -47,10 +47,11 @@ describe('record_movement', () => {
     expect(m).toEqual({ movement: 'withdrawn', reason: 'Family moved', from_class_id: id.cls })
   })
 
-  it('needs a reason, except for graduation', async () => {
-    await expect(move(id.admin, id.b, 'transfer_out', '2026-11-01', '  ')).rejects.toThrow(/reason/i)
-    await move(id.admin, id.b, 'graduated', '2026-11-01', null)
-    expect(await status(id.b)).toBe('graduated')
+  it('a reason is optional: removing with no reason works and keeps the reason empty', async () => {
+    await move(id.admin, id.b, 'transfer_out', '2026-11-01', '  ')
+    expect(await status(id.b)).toBe('transferred_out')
+    const r = (await db.query<{ reason: string | null }>(`select reason from student_movements where student_id = $1 and movement = 'transfer_out'`, [id.b])).rows[0]
+    expect(r.reason).toBeNull()
   })
 
   it('refuses future dates, moving out twice, and an unknown movement', async () => {
@@ -70,12 +71,11 @@ describe('record_movement', () => {
 })
 
 describe('restoring a removed student', () => {
-  it('needs a reason, is Admin only, keeps the class, and leaves both events on record', async () => {
+  it('is Admin only, keeps the class, needs no reason, and leaves both events on record', async () => {
     await move(id.admin, id.c, 'withdrawn', '2026-11-02', 'Entered in error: duplicate')
     expect(await status(id.c)).toBe('withdrawn')
     await expect(move(id.staff, id.c, 'reinstated')).rejects.toThrow()
-    await expect(move(id.admin, id.c, 'reinstated', '2026-11-03', ' ')).rejects.toThrow(/reason/i)
-    await move(id.admin, id.c, 'reinstated', '2026-11-03', 'Removed by mistake')
+    await move(id.admin, id.c, 'reinstated', '2026-11-03', ' ')
     expect(await status(id.c)).toBe('active')
     expect((await db.query<{ class_id: string }>(`select class_id from students where id = $1`, [id.c])).rows[0].class_id).toBe(id.cls)
     expect(await movements(id.c)).toEqual(expect.arrayContaining(['new', 'withdrawn', 'reinstated']))

@@ -107,7 +107,7 @@ function ChangeDialog({ row, removing, className, onCancel, onConfirm }: {
         <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">Date
           <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={field} />
         </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">Reason (required)
+        <label className="flex flex-col gap-1 text-sm font-semibold text-slate-700">Reason (optional)
           <input autoFocus value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder={removing ? REMOVE_KINDS[f.kind].hint : 'For example: removed by mistake'} className={field} />
         </label>
         {err && <p className="rounded-lg bg-red-100 p-3 text-sm text-red-800" role="alert">{err}</p>}

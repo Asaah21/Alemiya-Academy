@@ -77,7 +77,6 @@ export function validateMovement(
   if (!m.movement) return fail('Choose what happened.')
   if (!m.moved_on) return fail('Choose the date.')
   if (m.moved_on > today) return fail('The date cannot be in the future.')
-  if (m.movement !== 'graduated' && m.reason.trim() === '') return fail('Give a reason.')
   return { ok: true }
 }
 
