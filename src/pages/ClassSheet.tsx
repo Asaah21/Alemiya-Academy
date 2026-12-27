@@ -1,3 +1,4 @@
+import writeXlsxFile from 'write-excel-file/browser'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ErrorNote, PageHeader } from '../components/ui'
@@ -6,7 +7,7 @@ import { formatDate } from '../lib/terms'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
 import { fetchAll } from '../lib/backup'
-import { asShow, buildRemoval, buildRestore, countShows, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
+import { ageYears, asShow, exportRows, formatDob, FEE_STATUS_NAMES, rowComparator, buildRemoval, buildRestore, countShows, groupByClass, matchesShow, matchesSheetSearch, parseCell, parsePasted, PASTE_FIELDS, REMOVE_KINDS, SHOW_KEYS, SHOW_LABELS, sheetTotals, type RemoveKind, type SortKey, type SortDir, type Show, type SheetField, type SheetRow } from '../lib/class-sheet'
 import { friendlyError } from '../lib/errors'
 import { checkStudentFee, formatMoney, parseAmount } from '../lib/fees'
 import { supabase } from '../lib/supabase'
@@ -122,7 +123,7 @@ function ChangeDialog({ row, removing, className, onCancel, onConfirm }: {
 
 export default function ClassSheet() {
   const { state } = useAuth()
-  const { currentTerm } = useSchool()
+  const { currentTerm, schoolName } = useSchool()
   const isAdmin = state.status === 'ready' && state.profile.role === 'admin'
   const [params, setParams] = useSearchParams()
   const [rows, setRows] = useState<SheetRow[]>([])
@@ -135,6 +136,10 @@ export default function ClassSheet() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [leaving, setLeaving] = useState<Map<string, { moved_on: string; reason: string | null; movement: string }>>(new Map())
   const [dialog, setDialog] = useState<SheetRow | null>(null)
+  const [sortKey, setSortKey] = useState<SortKey>('name')
+  const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [grouped, setGrouped] = useState(true)
+  const [printKind, setPrintKind] = useState<'list' | 'fees'>('list')
   const grid = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -171,11 +176,17 @@ export default function ClassSheet() {
   const allGroups = useMemo(() => groupByClass(rows, classes), [rows, classes])
   const wanted = params.get('class') ?? ''
   const selected = wanted === 'all' ? 'all' : allGroups.find((g) => g.id === wanted)?.id ?? allGroups.find((g) => g.rows.length > 0)?.id ?? 'all'
+  const cmp = useMemo(() => rowComparator(sortKey, sortDir), [sortKey, sortDir])
   const groups = useMemo(() => {
-    const g = groupByClass(searching ? rows.filter((r) => matchesShow(r, show) && matchesSheetSearch(r, search)) : rows, classes)
-    if (searching) return g.filter((x) => x.rows.length > 0)
-    return selected === 'all' ? g.filter((x) => x.rows.length > 0) : g.filter((x) => x.id === selected)
-  }, [rows, classes, search, searching, selected, show])
+    let g = groupByClass(searching ? rows.filter((r) => matchesShow(r, show) && matchesSheetSearch(r, search)) : rows, classes, cmp)
+    if (searching) g = g.filter((x) => x.rows.length > 0)
+    else g = selected === 'all' ? g.filter((x) => x.rows.length > 0) : g.filter((x) => x.id === selected)
+    if (!grouped) { // one list across the classes, in the chosen order
+      const all = g.flatMap((x) => x.rows).sort(cmp)
+      return all.length ? [{ id: '', name: 'All students', rows: all }] : []
+    }
+    return g
+  }, [rows, classes, search, searching, selected, show, cmp, grouped])
   const flat = useMemo(() => groups.flatMap((g) => g.rows), [groups]) // the rows in the order they appear, for the keyboard and paste
   const index = useMemo(() => new Map(flat.map((r, i) => [r.id, i])), [flat])
   const whole = useMemo(() => sheetTotals(rows), [rows])
@@ -265,13 +276,33 @@ export default function ClassSheet() {
   }
 
   const names = useMemo(() => new Map(classes.map((c) => [c.id, c.name])), [classes])
+  const today = new Date().toISOString().slice(0, 10)
+  const sortBy = (k: SortKey) => { if (k === sortKey) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc')); else { setSortKey(k); setSortDir(k === 'owed' || k === 'paid' || k === 'balance' ? 'desc' : 'asc') } }
+  const SortTh = ({ k, label, cls }: { k: SortKey; label: string; cls: string }) => (
+    <th className={cls} aria-sort={sortKey === k ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => sortBy(k)} title={`Sort by ${label.toLowerCase()}`} className="inline-flex items-center gap-1 font-bold uppercase tracking-wide hover:text-brand">
+        {label}<span aria-hidden className={sortKey === k ? 'text-brand' : 'text-slate-400'}>{sortKey === k ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}</span>
+      </button>
+    </th>
+  )
+  const filterLabel = [selected === 'all' || searching ? 'All classes' : names.get(selected) ?? '', show !== 'all' ? SHOW_LABELS[show] : '', search.trim() ? `search “${search.trim()}”` : ''].filter(Boolean).join(' · ')
+  function print(kind: 'list' | 'fees') {
+    setPrintKind(kind)
+    setTimeout(() => window.print(), 60) // let the printed list draw first
+  }
+  async function downloadExcel() {
+    const table = exportRows(groups, today)
+    const sheet = table.map((r, i) => r.map((v) => (i === 0 ? { value: v, fontWeight: 'bold' as const } : { value: v })))
+    await writeXlsxFile(sheet as never, { sheet: 'Students', columns: [{ width: 12 }, { width: 5 }, { width: 28 }, { width: 8 }, { width: 13 }, { width: 6 }, { width: 16 }, { width: 22 }, { width: 14 }, { width: 15 }, { width: 14 }, { width: 11 }, { width: 13 }, { width: 18 }] } as never).toFile(`Alemiya-Academy-students-${today}.xlsx`)
+  }
   const move = (r: number, c: number) => (dr: number, dc: number) => { focusCell(grid.current, r + dr, c + dc) }
   const pick = (id: string) => setParams({ class: id })
   const setShow = (k: Show) => setParams(k === 'all' ? { class: 'all' } : { class: 'all', show: k })
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-bold ${on ? 'border-brand bg-brand text-white' : 'border-slate-300 bg-white text-slate-700'}`
 
   return (
-    <div className="flex flex-col gap-3">
+    <>
+    <div className="flex flex-col gap-3 print:hidden">
       <PageHeader title="Students" subtitle={isAdmin ? 'Like Excel: click a cell and type (dates of birth open a calendar). Enter or the arrows move between rows, Tab moves across. You can paste cells copied from Excel. Everything saves as you go.' : 'Every student, class by class. Only the Admin can edit this sheet.'} />
       <ErrorNote show={error} />
       {msg && <p className={`sticky top-2 z-30 rounded-xl p-3 text-sm shadow ${msg.ok ? 'bg-green-100 text-green-900' : 'bg-red-100 text-red-800'}`} role="status">{msg.text}</p>}
@@ -284,6 +315,10 @@ export default function ClassSheet() {
           {Object.entries(STATUS_LABELS).filter(([k]) => k !== 'active').map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           <option value="all">Everyone ever enrolled</option>
         </select>
+        <button type="button" onClick={() => print('list')} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Print class list</button>
+        <button type="button" onClick={() => print('fees')} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Print fees list</button>
+        <button type="button" onClick={() => downloadExcel()} className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold">Download Excel</button>
+        <label className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} className="h-4 w-4" /> Group by class</label>
       </div>
       <input type="search" placeholder="Search name, admission number, locality, guardian or phone (all classes)" value={search} onChange={(e) => setSearch(e.target.value)} className="rounded-lg border border-slate-300 p-3 text-base" aria-label="Search students" />
       <div className="flex flex-wrap gap-2">
@@ -305,18 +340,19 @@ export default function ClassSheet() {
           <thead>
             <tr>
               <th className={`${th} left-0 z-30 w-10`}>#</th>
-              <th className={`${th} left-10 z-30 min-w-[13rem]`}>Full name</th>
-              <th className={`${th} min-w-[6rem]`}>Gender</th>
-              <th className={`${th} min-w-[10rem]`}>Date of birth</th>
-              <th className={`${th} min-w-[9rem]`}>Locality</th>
-              <th className={`${th} min-w-[10rem]`}>Guardian</th>
+              <SortTh k="name" label="Full name" cls={`${th} left-10 z-30 min-w-[13rem]`} />
+              <SortTh k="gender" label="Gender" cls={`${th} min-w-[6rem]`} />
+              <SortTh k="dob" label="Date of birth" cls={`${th} min-w-[10rem]`} />
+              <th className={`${th} w-14`} title="Age in years, worked out from the date of birth">Age</th>
+              <SortTh k="locality" label="Locality" cls={`${th} min-w-[9rem]`} />
+              <SortTh k="guardian" label="Guardian" cls={`${th} min-w-[10rem]`} />
               <th className={`${th} min-w-[8rem]`}>Phone</th>
               <th className={`${th} min-w-[7rem]`}>Class</th>
-              <th className={`${th} min-w-[9rem]`}>Fee status</th>
-              <th className={`${th} min-w-[7.5rem] text-right`}>Term fees</th>
-              <th className={`${th} min-w-[7.5rem] text-right`}>Paid</th>
-              <th className={`${th} text-right`}>Balance</th>
-              <th className={`${th} min-w-[8rem]`}>Admission no.</th>
+              <SortTh k="fee_status" label="Fee status" cls={`${th} min-w-[9rem]`} />
+              <SortTh k="owed" label="Term fees" cls={`${th} min-w-[7.5rem] text-right`} />
+              <SortTh k="paid" label="Paid" cls={`${th} min-w-[7.5rem] text-right`} />
+              <SortTh k="balance" label="Balance" cls={`${th} text-right`} />
+              <SortTh k="admission_no" label="Admission no." cls={`${th} min-w-[8rem]`} />
               {!isActive && <th className={`${th} min-w-[7rem]`}>Left on</th>}
               {!isActive && <th className={`${th} min-w-[14rem]`}>Reason</th>}
               <th className={th}>Record</th>
@@ -328,7 +364,7 @@ export default function ClassSheet() {
               const t = sheetTotals(g.rows)
               return [
                 <tr key={`h-${g.id || 'none'}`} className="bg-sky-50">
-                  <td colSpan={9} className="sticky left-0 border border-slate-300 px-3 py-1.5 font-bold text-slate-900">
+                  <td colSpan={10} className="sticky left-0 border border-slate-300 px-3 py-1.5 font-bold text-slate-900">
                     {g.name} <span className="font-normal text-slate-600">· {t.students} students · {t.boys} boys · {t.girls} girls{t.noGender ? ` · ${t.noGender} not entered` : ''}</span>
                   </td>
                   <td className={`${tdNum} font-bold`}>{formatMoney(t.owed)}</td><td className={`${tdNum} font-bold`}>{formatMoney(t.paid)}</td><td className={`${tdNum} font-bold`}>{formatMoney(t.balance)}</td>
@@ -348,6 +384,7 @@ export default function ClassSheet() {
                         </select>
                       </td>
                       <td className={td}><DateCell r={ri} c={2} label={`Date of birth of ${r.full_name}`} value={r.date_of_birth ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'date_of_birth', v)} onPaste={(e) => paste(e, ri, 2)} onMove={move(ri, 2)} /></td>
+                      <td className="border border-slate-300 px-2 text-center text-sm tabular-nums text-slate-700">{ageYears(r.date_of_birth, today) ?? ''}</td>
                       <td className={td}><TextCell r={ri} c={3} label={`Locality of ${r.full_name}`} value={r.locality ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'locality', v)} onPaste={(e) => paste(e, ri, 3)} onMove={move(ri, 3)} /></td>
                       <td className={td}><TextCell r={ri} c={4} label={`Guardian of ${r.full_name}`} value={r.guardian_name ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'guardian_name', v)} onPaste={(e) => paste(e, ri, 4)} onMove={move(ri, 4)} /></td>
                       <td className={td}><TextCell r={ri} c={5} type="tel" label={`Phone of ${r.full_name}`} value={r.guardian_phone ?? ''} disabled={!isAdmin} onCommit={(v) => save(r, 'guardian_phone', v)} onPaste={(e) => paste(e, ri, 5)} onMove={move(ri, 5)} /></td>
@@ -385,7 +422,7 @@ export default function ClassSheet() {
           {flat.length > 0 && (
             <tfoot>
               <tr className="bg-slate-100 font-bold">
-                <td colSpan={9} className="sticky left-0 border border-slate-300 px-3 py-2">Total shown ({shownTotals.students} students)</td>
+                <td colSpan={10} className="sticky left-0 border border-slate-300 px-3 py-2">Total shown ({shownTotals.students} students)</td>
                 <td className={tdNum}>{formatMoney(shownTotals.owed)}</td><td className={tdNum}>{formatMoney(shownTotals.paid)}</td><td className={tdNum}>{formatMoney(shownTotals.balance)}</td>
                 <td colSpan={tail - (isAdmin ? 0 : 1) - 1} className="border border-slate-300" />
               </tr>
@@ -400,5 +437,53 @@ export default function ClassSheet() {
         <strong>Term fees</strong> are set automatically by class (pre-school and primary amounts are in School details). You can type a different amount for one student, or clear the box to go back to the normal fee (blue cells have a changed fee). <strong>Paid</strong> is editable too: type the total paid this term and the balance updates; the change is recorded as a receipt. Amber gender and date-of-birth cells are not entered yet. Click a date of birth to pick it from the calendar.
       </p>
     </div>
+
+    <section className="hidden p-[12mm] text-[10pt] text-black print:block" aria-hidden>
+      <h1 className="text-lg font-bold">{schoolName || 'Alemiya Academy'}</h1>
+      <p className="font-bold">{printKind === 'list' ? 'Class list' : 'Fees list'}{currentTerm ? ` · ${currentTerm.name}, ${currentTerm.year_name}` : ''}</p>
+      <p className="mb-3 text-[9pt]">{filterLabel} · {shownTotals.students} students · printed {formatDate(today)}</p>
+      {groups.map((g, gi) => {
+        const t = sheetTotals(g.rows)
+        const cell = 'border border-black px-1.5 py-1'
+        return (
+          <div key={g.id || 'all'} className={gi > 0 ? 'break-before-page' : ''}>
+            <h2 className="mb-1 mt-2 text-base font-bold">{g.name} <span className="text-[9pt] font-normal">· {t.students} students · {t.boys} boys · {t.girls} girls</span></h2>
+            <table className="w-full border-collapse text-[9pt]">
+              <thead>
+                <tr className="bg-gray-200 text-left">
+                  <th className={`${cell} w-8`}>No.</th><th className={cell}>Full name</th>
+                  {printKind === 'list' ? <>
+                    <th className={cell}>Gender</th><th className={cell}>Date of birth</th><th className={cell}>Age</th><th className={cell}>Guardian</th><th className={cell}>Phone</th><th className={cell}>Locality</th>
+                  </> : <>
+                    {!grouped || g.id === '' ? <th className={cell}>Class</th> : null}
+                    <th className={cell}>Fee status</th><th className={`${cell} text-right`}>Term fees</th><th className={`${cell} text-right`}>Paid</th><th className={`${cell} text-right`}>Balance</th>
+                  </>}
+                </tr>
+              </thead>
+              <tbody>
+                {g.rows.map((r, i) => (
+                  <tr key={r.id} className="break-inside-avoid">
+                    <td className={cell}>{i + 1}</td><td className={`${cell} font-semibold`}>{r.full_name}</td>
+                    {printKind === 'list' ? <>
+                      <td className={cell}>{r.gender === 'male' ? 'Male' : r.gender === 'female' ? 'Female' : ''}</td><td className={`${cell} whitespace-nowrap`}>{formatDob(r.date_of_birth)}</td><td className={cell}>{ageYears(r.date_of_birth, today) ?? ''}</td>
+                      <td className={cell}>{r.guardian_name ?? ''}</td><td className={`${cell} whitespace-nowrap`}>{r.guardian_phone ?? ''}</td><td className={cell}>{r.locality ?? ''}</td>
+                    </> : <>
+                      {!grouped || g.id === '' ? <td className={cell}>{names.get(r.class_id ?? '') ?? ''}</td> : null}
+                      <td className={cell}>{FEE_STATUS_NAMES[r.fee_status] ?? r.fee_status}</td><td className={`${cell} text-right`}>{formatMoney(r.owed)}</td><td className={`${cell} text-right`}>{formatMoney(r.paid)}</td><td className={`${cell} text-right font-bold`}>{formatMoney(r.balance)}</td>
+                    </>}
+                  </tr>
+                ))}
+                {printKind === 'fees' && (
+                  <tr className="bg-gray-100 font-bold">
+                    <td className={cell} colSpan={(!grouped || g.id === '') ? 4 : 3}>Total</td><td className={`${cell} text-right`}>{formatMoney(t.owed)}</td><td className={`${cell} text-right`}>{formatMoney(t.paid)}</td><td className={`${cell} text-right`}>{formatMoney(t.balance)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
+    </section>
+    </>
   )
 }

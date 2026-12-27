@@ -66,8 +66,8 @@ export function parseCell(field: SheetField, raw: string, today?: string): Check
 }
 
 /** Groups pupils by class in class order, names A to Z, and numbers them. Pupils with no class go last. */
-export function groupByClass<T extends { class_id: string | null; full_name: string }>(rows: T[], classes: { id: string; name: string }[]): { id: string; name: string; rows: T[] }[] {
-  const byName = (a: T, b: T) => a.full_name.localeCompare(b.full_name)
+export function groupByClass<T extends { class_id: string | null; full_name: string }>(rows: T[], classes: { id: string; name: string }[], compare?: (a: T, b: T) => number): { id: string; name: string; rows: T[] }[] {
+  const byName = compare ?? ((a: T, b: T) => a.full_name.localeCompare(b.full_name))
   const groups = classes.map((c) => ({ id: c.id, name: c.name, rows: rows.filter((r) => r.class_id === c.id).sort(byName) }))
   const known = new Set(classes.map((c) => c.id))
   const loose = rows.filter((r) => !r.class_id || !known.has(r.class_id)).sort(byName)
@@ -155,4 +155,58 @@ export function buildRestore(movedOn: string, text: string, today = new Date().t
   if (!movedOn) return { ok: false, error: 'Choose the date.' }
   if (movedOn > today) return { ok: false, error: 'The date cannot be in the future.' }
   return { ok: true, value: { reason: why, moved_on: movedOn } }
+}
+
+// ---- Sorting, age and the printed / Excel lists (T44) ----
+
+export type SortKey = 'name' | 'gender' | 'dob' | 'locality' | 'guardian' | 'fee_status' | 'owed' | 'paid' | 'balance' | 'admission_no'
+export type SortDir = 'asc' | 'desc'
+
+/** Completed years on the given day (YYYY-MM-DD), or null when there is no usable date of birth. */
+export function ageYears(dob: string | null, today: string = new Date().toISOString().slice(0, 10)): number | null {
+  if (!dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return null
+  let a = Number(today.slice(0, 4)) - Number(dob.slice(0, 4))
+  if (today.slice(5) < dob.slice(5)) a--
+  return a < 0 ? null : a
+}
+
+/** Orders two rows by a column. Blanks always go last, whichever way it is sorted; ties fall back to name. */
+export function rowComparator(key: SortKey, dir: SortDir): (a: SheetRow, b: SheetRow) => number {
+  const value = (r: SheetRow): string | number | null => {
+    switch (key) {
+      case 'gender': return r.gender || null
+      case 'dob': return r.date_of_birth || null
+      case 'locality': return r.locality?.trim() || null
+      case 'guardian': return r.guardian_name?.trim() || null
+      case 'fee_status': return r.fee_status
+      case 'owed': return r.owed
+      case 'paid': return r.paid
+      case 'balance': return r.balance
+      case 'admission_no': return r.admission_no
+      default: return r.full_name
+    }
+  }
+  const sign = dir === 'asc' ? 1 : -1
+  return (a, b) => {
+    const x = value(a); const y = value(b)
+    if (x === null && y !== null) return 1
+    if (y === null && x !== null) return -1
+    if (x !== null && y !== null && x !== y) {
+      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })
+      if (c !== 0) return c * sign
+    }
+    return a.full_name.localeCompare(b.full_name)
+  }
+}
+
+export const FEE_STATUS_NAMES: Record<string, string> = { full: 'Full', half: 'Partial scholar', scholar: 'Scholar' }
+
+/** The Excel list: a header row, then one row per student, in the order shown on the sheet. Money is a number so Excel can add it up. */
+export function exportRows(groups: { name: string; rows: SheetRow[] }[], today?: string): (string | number)[][] {
+  const head = ['Class', 'No.', 'Full name', 'Gender', 'Date of birth', 'Age', 'Locality', 'Guardian', 'Phone', 'Fee status', 'Term fees (GH₵)', 'Paid (GH₵)', 'Balance (GH₵)', 'Admission no.']
+  const body = groups.flatMap((g) => g.rows.map((r, i): (string | number)[] => [
+    g.name, i + 1, r.full_name, r.gender === 'male' ? 'Male' : r.gender === 'female' ? 'Female' : '', formatDob(r.date_of_birth), ageYears(r.date_of_birth, today) ?? '',
+    r.locality ?? '', r.guardian_name ?? '', r.guardian_phone ?? '', FEE_STATUS_NAMES[r.fee_status] ?? r.fee_status, r.owed, r.paid, r.balance, r.admission_no,
+  ]))
+  return [head, ...body]
 }

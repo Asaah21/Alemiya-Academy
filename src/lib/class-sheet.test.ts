@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asShow, buildRemoval, buildRestore, countShows, formatDob, matchesShow, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
+import { ageYears, asShow, buildRemoval, exportRows, rowComparator, buildRestore, countShows, formatDob, matchesShow, groupByClass, matchesSheetSearch, parseCell, parseDateInput, parsePasted, sheetTotals, type SheetRow } from './class-sheet'
 
 const row = (o: Partial<SheetRow>): SheetRow => ({ id: 'x', admission_no: 'A1', full_name: 'Ama', class_id: 'c1', gender: null, date_of_birth: null, locality: null, guardian_name: null, guardian_phone: null, fee_status: 'full', owed: 0, paid: 0, balance: 0, ...o })
 
@@ -94,5 +94,35 @@ describe('removing and restoring', () => {
   it('restoring also needs a reason', () => {
     expect(buildRestore('2026-12-01', '', '2026-12-15').ok).toBe(false)
     expect(buildRestore('2026-12-01', 'Removed by mistake', '2026-12-15')).toEqual({ ok: true, value: { reason: 'Removed by mistake', moved_on: '2026-12-01' } })
+  })
+})
+
+describe('sorting, age and the Excel list (T44)', () => {
+  it('works out completed years', () => {
+    expect(ageYears('2018-03-25', '2026-12-27')).toBe(8)
+    expect(ageYears('2018-12-28', '2026-12-27')).toBe(7)
+    expect(ageYears('2018-12-27', '2026-12-27')).toBe(8)
+    expect(ageYears(null)).toBeNull()
+    expect(ageYears('2030-01-01', '2026-12-27')).toBeNull()
+  })
+
+  it('sorts by balance biggest first and puts blanks last either way', () => {
+    const rows = [row({ full_name: 'B', balance: 10 }), row({ full_name: 'A', balance: 300 }), row({ full_name: 'C', balance: 10 })]
+    expect(rows.sort(rowComparator('balance', 'desc')).map((r) => r.full_name)).toEqual(['A', 'B', 'C'])
+    const dobs = [row({ full_name: 'N', date_of_birth: null }), row({ full_name: 'Old', date_of_birth: '2015-01-01' }), row({ full_name: 'Young', date_of_birth: '2021-01-01' })]
+    expect([...dobs].sort(rowComparator('dob', 'asc')).map((r) => r.full_name)).toEqual(['Old', 'Young', 'N'])
+    expect([...dobs].sort(rowComparator('dob', 'desc')).map((r) => r.full_name)).toEqual(['Young', 'Old', 'N'])
+  })
+
+  it('keeps the chosen order inside each class', () => {
+    const rows = [row({ id: '1', full_name: 'Zed', class_id: 'a', balance: 5 }), row({ id: '2', full_name: 'Amy', class_id: 'a', balance: 50 })]
+    const g = groupByClass(rows, [{ id: 'a', name: 'KG 1' }], rowComparator('balance', 'desc'))
+    expect(g[0].rows.map((r) => r.full_name)).toEqual(['Amy', 'Zed'])
+  })
+
+  it('builds the Excel list with a header, class names, numbers and plain-word values', () => {
+    const t = exportRows([{ name: 'KG 1', rows: [row({ full_name: 'Ama', gender: 'female', date_of_birth: '2020-05-01', guardian_phone: '0240000000', fee_status: 'half', owed: 205, paid: 100, balance: 105 })] }], '2026-12-27')
+    expect(t[0][2]).toBe('Full name')
+    expect(t[1]).toEqual(['KG 1', 1, 'Ama', 'Female', '01/05/2020', 6, '', '', '0240000000', 'Partial scholar', 205, 100, 105, 'A1'])
   })
 })
