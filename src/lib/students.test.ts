@@ -41,8 +41,8 @@ import { classRoll, validateMovement } from './students'
 describe('validateMovement', () => {
   const ok = { movement: 'withdrawn', moved_on: '2026-11-01', reason: 'Family moved' }
   it('accepts a complete form', () => expect(validateMovement(ok, '2026-11-19').ok).toBe(true))
-  it('needs a reason unless graduating', () => {
-    expect(validateMovement({ ...ok, reason: ' ' }, '2026-11-19').ok).toBe(false)
+  it('does not need a reason', () => {
+    expect(validateMovement({ ...ok, reason: ' ' }, '2026-11-19').ok).toBe(true)
     expect(validateMovement({ ...ok, movement: 'graduated', reason: '' }, '2026-11-19').ok).toBe(true)
   })
   it('rejects a missing choice, a missing date and a future date', () => {

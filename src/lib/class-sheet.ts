@@ -141,16 +141,14 @@ export const REMOVE_KINDS: Record<RemoveKind, { label: string; hint: string }> =
 
 export function buildRemoval(kind: RemoveKind, movedOn: string, text: string, today = new Date().toISOString().slice(0, 10)): Checked<{ movement: 'withdrawn' | 'transfer_out'; reason: string; moved_on: string }> {
   const why = tidy(text)
-  if (why.length < 3) return { ok: false, error: 'Please give a reason (at least a few words).' }
   if (why.length > 200) return { ok: false, error: 'The reason is too long.' }
   if (!movedOn) return { ok: false, error: 'Choose the date.' }
   if (movedOn > today) return { ok: false, error: 'The date cannot be in the future.' }
-  return { ok: true, value: { movement: kind === 'transfer' ? 'transfer_out' : 'withdrawn', reason: kind === 'mistake' ? `Entered in error: ${why}` : why, moved_on: movedOn } }
+  return { ok: true, value: { movement: kind === 'transfer' ? 'transfer_out' : 'withdrawn', reason: kind === 'mistake' ? (why ? `Entered in error: ${why}` : 'Entered in error') : why, moved_on: movedOn } }
 }
 
 export function buildRestore(movedOn: string, text: string, today = new Date().toISOString().slice(0, 10)): Checked<{ reason: string; moved_on: string }> {
   const why = tidy(text)
-  if (why.length < 3) return { ok: false, error: 'Please give a reason for restoring this student.' }
   if (why.length > 200) return { ok: false, error: 'The reason is too long.' }
   if (!movedOn) return { ok: false, error: 'Choose the date.' }
   if (movedOn > today) return { ok: false, error: 'The date cannot be in the future.' }

@@ -84,15 +84,18 @@ describe('show filters', () => {
 })
 
 describe('removing and restoring', () => {
-  it('needs a reason and a sensible date, and records mistakes clearly', () => {
-    expect(buildRemoval('left', '2026-12-01', ' ', '2026-12-15').ok).toBe(false)
+  it('needs a sensible date but no reason, and records mistakes clearly', () => {
+    expect(buildRemoval('left', '2026-12-01', ' ', '2026-12-15')).toEqual({ ok: true, value: { movement: 'withdrawn', reason: '', moved_on: '2026-12-01' } })
+    expect(buildRemoval('mistake', '2026-12-01', '', '2026-12-15')).toMatchObject({ ok: true, value: { reason: 'Entered in error' } })
+    expect(buildRemoval('left', '', 'Family moved', '2026-12-15').ok).toBe(false)
     expect(buildRemoval('left', '2027-01-01', 'Family moved', '2026-12-15').ok).toBe(false)
     expect(buildRemoval('left', '2026-12-01', 'Family   moved', '2026-12-15')).toEqual({ ok: true, value: { movement: 'withdrawn', reason: 'Family moved', moved_on: '2026-12-01' } })
     expect(buildRemoval('transfer', '2026-12-01', 'Moved to Bolga', '2026-12-15')).toMatchObject({ ok: true, value: { movement: 'transfer_out' } })
     expect(buildRemoval('mistake', '2026-12-01', 'entered twice', '2026-12-15')).toMatchObject({ ok: true, value: { movement: 'withdrawn', reason: 'Entered in error: entered twice' } })
   })
-  it('restoring also needs a reason', () => {
-    expect(buildRestore('2026-12-01', '', '2026-12-15').ok).toBe(false)
+  it('restoring needs a date but no reason either', () => {
+    expect(buildRestore('2026-12-01', '', '2026-12-15')).toEqual({ ok: true, value: { reason: '', moved_on: '2026-12-01' } })
+    expect(buildRestore('', '', '2026-12-15').ok).toBe(false)
     expect(buildRestore('2026-12-01', 'Removed by mistake', '2026-12-15')).toEqual({ ok: true, value: { reason: 'Removed by mistake', moved_on: '2026-12-01' } })
   })
 })

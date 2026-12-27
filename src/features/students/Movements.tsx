@@ -121,7 +121,7 @@ export default function Movements({ studentId, status, isAdmin, onChanged }: { s
             </select>
           )}
           <input type="date" value={f.moved_on} onChange={(e) => setF({ ...f, moved_on: e.target.value })} className={input} aria-label="Date" />
-          <input placeholder={f.movement === 'graduated' ? 'Note (optional)' : 'Reason'} value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={input} />
+          <input placeholder="Reason (optional)" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} className={input} />
           {msg && <p className={`rounded-lg p-3 text-sm ${msg.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{msg.text}</p>}
           <button className="rounded-lg border border-slate-300 p-3 font-semibold">{active ? 'Record' : 'Restore student'}</button>
         </form>
