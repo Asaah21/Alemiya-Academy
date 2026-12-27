@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Banknote, Coins, FileSpreadsheet, Percent, Receipt, Scale, Wallet } from 'lucide-react'
+import { Coins, FileSpreadsheet, PiggyBank, Receipt, Scale, Target, Wallet } from 'lucide-react'
 import { ActionGrid, ErrorNote, PageHeader, Panel, Stat, StatGrid, type Action } from '../components/ui'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
@@ -38,10 +38,8 @@ export default function FeesHub() {
   const byClass = useMemo(() => classes.map((c) => ({ ...c, t: balanceTotals((rows ?? []).filter((r) => r.class_id === c.id)) })).filter((c) => c.t.students > 0), [classes, rows])
 
   const actions: (Action & { admin?: boolean })[] = [
-    { to: '/fees/balances', label: 'Fee balances', hint: 'Owed by each student or class', icon: Scale },
-    { to: '/fees/cash', label: 'Daily cash', hint: 'Money received each day', icon: Coins, admin: true },
-    { to: '/setup/fees', label: 'Add or change fees', hint: 'What each class pays', icon: Wallet, admin: true },
-    { to: '/reports/summary', label: 'Fee reports', hint: 'Filter, Excel, print', icon: FileSpreadsheet, admin: true },
+    { to: '/fees/balances', label: 'Fee balances', hint: 'Who owes what, student by student', icon: Scale },
+    { to: '/fees/report', label: 'Fee reports', hint: 'Class by class: filter, Excel, print', icon: FileSpreadsheet, admin: true },
   ]
   const money = (n: number | null | undefined) => (n == null ? '–' : formatMoney(n))
 
@@ -51,10 +49,10 @@ export default function FeesHub() {
       <ErrorNote show={error} />
       {isAdmin && (
         <StatGrid>
-          <Stat icon={Banknote} label="Total collected this term" value={money(totals?.paid)} />
-          <Stat icon={Wallet} label="Total still owed" value={money(totals?.due)} hint="Including earlier arrears" to="/fees/balances" />
-          <Stat icon={Coins} label="Collected today" value={money(today)} to="/fees/cash" />
-          <Stat icon={Percent} label="Collection rate" value={totals ? (totals.collectionRate === null ? '–' : `${totals.collectionRate}%`) : '–'} hint={totals ? `${totals.owing} of ${totals.students} students owe` : undefined} />
+          <Stat icon={Target} label="Expected this term" value={money(totals?.owed)} hint={totals ? `${totals.students} students` : undefined} to="/fees/report" />
+          <Stat icon={PiggyBank} label="Collected this term" value={money(totals?.paid)} hint={totals?.collectionRate != null ? `${totals.collectionRate}% of the expected fees` : undefined} />
+          <Stat icon={Wallet} label="Still owed" value={money(totals?.due)} hint={totals ? `${totals.owing} students owe, including earlier arrears` : undefined} to="/fees/balances" />
+          <Stat icon={Coins} label="Collected today" value={money(today)} hint="Tap for the daily cash list" to="/fees/cash" />
         </StatGrid>
       )}
       <ActionGrid actions={actions.filter((a) => !a.admin || isAdmin)} />

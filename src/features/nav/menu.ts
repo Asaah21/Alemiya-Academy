@@ -49,12 +49,11 @@ export const GROUPS: Group[] = [
     title: 'Administration',
     sections: [
       {
-        icon: Banknote, id: 'fees', label: 'Fees', path: '/hub/fees', roles: both, hint: 'Payments, balances, cash',
+        icon: Banknote, id: 'fees', label: 'Fees', path: '/hub/fees', roles: both, hint: 'Payments, balances, reports',
         links: [
           { label: 'Record a payment', path: '/fees', roles: both },
           { label: 'Fee balances: owed by each student or class', path: '/fees/balances', roles: both },
-          { label: 'Daily cash', path: '/fees/cash', roles: admin },
-          { label: 'Add or change fees for each class', path: '/setup/fees', roles: admin },
+          { label: 'Fee reports', path: '/fees/report', roles: admin },
         ],
       },
       { icon: Bell, id: 'notices', label: 'Notices', path: '/notices', roles: both, hint: 'Messages for staff and parents', links: [] },

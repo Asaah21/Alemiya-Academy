@@ -25,9 +25,10 @@ async function allStudents(): Promise<StudentInfo[]> {
   }
 }
 
-export default function SummaryReports() {
+// With `only`, the page shows one kind of report and nothing else (the Fees area uses it for fee reports).
+export default function SummaryReports({ only }: { only?: Kind }) {
   const { currentTerm, schoolName } = useSchool()
-  const [kind, setKind] = useState<Kind>('attendance')
+  const [kind, setKind] = useState<Kind>(only ?? 'attendance')
   const [terms, setTerms] = useState<Term[]>([])
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
   const [students, setStudents] = useState<StudentInfo[]>([])
@@ -93,15 +94,15 @@ export default function SummaryReports() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between print:hidden">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Summary reports</h1>
-        <Link to="/reports" className="text-sm underline">Reports</Link>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{only === 'fees' ? 'Fee reports' : 'Summary reports'}</h1>
+        {only === 'fees' ? <Link to="/hub/fees" className="text-sm underline">Fees</Link> : <Link to="/reports" className="text-sm underline">Reports</Link>}
       </div>
       <div className="flex flex-col gap-3 print:hidden">
-        <div className="flex gap-2">
+        {!only && <div className="flex gap-2">
           {(['attendance', 'fees', 'results'] as Kind[]).map((k) => (
             <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-lg p-3 font-medium ${kind === k ? 'bg-brand text-white' : 'bg-white shadow-sm'}`}>{TITLES[k]}</button>
           ))}
-        </div>
+        </div>}
         <select value={yearId} onChange={(e) => { setYearId(e.target.value); setTermId('') }} className={input} aria-label="Year">
           <option value="">All years</option>
           {years.map(([id, name]) => <option key={id} value={id}>{name}</option>)}

@@ -62,6 +62,7 @@ export default function App() {
       <Route path="/account" element={<RequireAuth><Account /></RequireAuth>} />
       <Route path="/fees" element={<RequireAuth><Payments /></RequireAuth>} />
       <Route path="/fees/balances" element={<RequireAuth><Balances /></RequireAuth>} />
+      <Route path="/fees/report" element={<RequireAuth role="admin"><SummaryReports only="fees" /></RequireAuth>} />
       <Route path="/fees/cash" element={<RequireAuth role="admin"><DailyCash /></RequireAuth>} />
       <Route path="/students" element={<RequireAuth><ClassSheet /></RequireAuth>} />
       <Route path="/students/import" element={<RequireAuth role="admin"><ImportStudents /></RequireAuth>} />
