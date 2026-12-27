@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarCheck, FileSpreadsheet, ListChecks, Percent, UserPlus, Users } from 'lucide-react'
+import { CalendarCheck, FileSpreadsheet, UserPlus, Users } from 'lucide-react'
 import { ActionGrid, ErrorNote, PageHeader, Panel, Stat, StatGrid, type Action } from '../components/ui'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useSchool } from '../features/school/SchoolProvider'
@@ -37,10 +37,7 @@ export default function StudentsHub() {
   }, [state.status, currentTerm])
 
   const actions: (Action & { admin?: boolean })[] = [
-    { to: '/students', label: 'Student list', hint: 'Every student by class. Edit in place', icon: ListChecks },
-    { to: '/attendance', label: 'Weekly attendance', hint: 'Record days absent', icon: CalendarCheck },
-    { to: '/attendance/summary', label: 'Attendance summary', hint: 'Rates by class and student', icon: Percent },
-    { to: '/students/check', label: 'Data check', hint: 'Missing details, duplicates, odd ages', icon: ListChecks, admin: true },
+    { to: '/attendance', label: 'Attendance', hint: 'Record days absent and see the rates', icon: CalendarCheck },
     { to: '/students/import', label: 'Import from Excel', hint: 'Add many students at once', icon: FileSpreadsheet, admin: true },
   ]
 
@@ -53,10 +50,9 @@ export default function StudentsHub() {
         <Stat icon={Users} label="Boys" value={stats ? stats.boys : '–'} />
         <Stat icon={Users} label="Girls" value={stats ? stats.girls : '–'} />
         {stats && stats.unstated > 0 && <Stat icon={Users} label="Gender not entered yet" value={stats.unstated} hint="Boys + girls + this = total. Tap to complete." to="/students?show=nogender" />}
-        <Stat icon={Percent} label="Attendance this term" value={stats ? pct(stats.attendance.rate) : '–'} hint={stats && stats.attendance.rate === null ? 'No weeks recorded yet' : undefined} />
       </StatGrid>
       <ActionGrid actions={actions.filter((l) => !l.admin || isAdmin)} />
-      <Panel title="By class" link={{ to: '/attendance/summary', label: 'Attendance details' }}>
+      <Panel title="By class" link={{ to: '/attendance', label: 'Attendance' }}>
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-slate-500">
             <tr><th className="px-5 py-3 font-bold">Class</th><th className="px-3 py-3 text-right font-bold">Students</th><th className="px-3 py-3 text-right font-bold">Boys</th><th className="px-3 py-3 text-right font-bold">Girls</th><th className="px-3 py-3 text-right font-bold">Not entered</th><th className="px-5 py-3 text-right font-bold">Attendance</th></tr>
@@ -76,6 +72,7 @@ export default function StudentsHub() {
           </tbody>
         </table>
       </Panel>
+      {isAdmin && <p className="text-sm font-medium text-slate-500">Looking for missing details, duplicates or odd ages? <Link to="/students/check" className="font-bold text-brand hover:underline">Open the data check</Link> (it re-checks the latest records every time you open it).</p>}
     </div>
   )
 }

@@ -22,6 +22,8 @@ describe('menu', () => {
   })
   it('finds which section a page belongs to', () => {
     expect(sectionIdFor('/students/abc')).toBe('students')
+    expect(sectionIdFor('/students')).toBe('students')
+    expect(sectionIdFor('/attendance/summary')).toBe('students')
     expect(sectionIdFor('/setup/staff')).toBe('staff')
     expect(sectionIdFor('/setup/years')).toBe('setup')
     expect(sectionIdFor('/scores/results')).toBe('exams')
