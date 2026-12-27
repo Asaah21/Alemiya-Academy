@@ -76,6 +76,6 @@ export function sectionIdFor(pathname: string): string | null {
     if (s.links.some((l) => pathname === l.path || pathname.startsWith(l.path + '/'))) return s.id
   }
   if (pathname.startsWith('/setup')) return 'setup'
-  if (pathname === '/students') return 'students' // the student sheet itself
+  if (pathname === '/students' || pathname.startsWith('/students/')) return 'students' // the student sheet and each student's page
   return null
 }
